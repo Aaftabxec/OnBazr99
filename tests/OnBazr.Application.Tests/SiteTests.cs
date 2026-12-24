@@ -34,6 +34,31 @@ public class TemplateTests
     }
 
     [Fact]
+    public void Every_template_has_a_structured_header_and_footer_with_matching_links()
+    {
+        var full = new SiteContent("Shop", "Tag", "About text", "+91 98765 43210", "919876543210", "a@b.com", "Camp", "10 to 9",
+            "https://instagram.com/shop", null, [new ProductItem("Oud", null, null, null)]);
+        var bare = new SiteContent("Shop", null, null, null, null, null, null, null, null, null, null);
+        static string Page(Theme t, SiteContent c) => Encoding.UTF8.GetString(TemplateRenderer.Render(t, c).Single(f => f.Path == "index.html").Content);
+        const string links = "<a href=\"#home\">Home</a><a href=\"#about\">About</a><a href=\"#products\">Products</a><a href=\"#contact\">Contact</a></nav>";
+
+        foreach (var t in TemplateCatalog.All)
+        {
+            var html = Page(t, full);
+            Assert.Equal(3, html.Split(links).Length); // once in the header, once in the footer
+            Assert.Contains("<footer class=\"site-footer\">", html);
+            Assert.Contains("Follow us", html);
+
+            // Nothing is linked or headed that the owner did not fill in.
+            var empty = Page(t, bare);
+            Assert.DoesNotContain("#about", empty);
+            Assert.DoesNotContain("#products", empty);
+            Assert.DoesNotContain("Follow us", empty);
+            Assert.DoesNotContain("<h2>Contact</h2>", empty);
+        }
+    }
+
+    [Fact]
     public void User_content_is_html_encoded()
     {
         var evil = new SiteContent("<script>alert(1)</script>", "\"><img src=x onerror=alert(1)>", "a</script><script>x()", "tel", null, null, null, null, null, null,
