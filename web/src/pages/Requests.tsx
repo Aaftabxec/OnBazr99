@@ -26,7 +26,7 @@ export default function Requests({ token, staff, liveIds, onChanged }:
     try {
       await (approve ? api.approveRequest(token, r.id, note) : api.rejectRequest(token, r.id, note))
       setMsg(approve
-        ? `${r.name} is approved. It goes live when you record its payment in the list below.`
+        ? `${r.name} is approved. It goes live when you record its payment in the list of businesses.`
         : `${r.name} was rejected.`)
       await load(); onChanged()
     } catch (e) { setError((e as Error).message) } finally { setBusy('') }

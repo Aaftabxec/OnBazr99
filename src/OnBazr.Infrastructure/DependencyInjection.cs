@@ -94,6 +94,7 @@ public static class DependencyInjection
         s.AddSingleton<ListTemplatesHandler>();
         s.AddScoped<GetSiteHandler>();
         s.AddScoped<ApplyTemplateHandler>();
+        s.AddScoped<RefreshTemplateSitesHandler>();
         s.AddScoped<UploadSiteHandler>();
         s.AddScoped<ServeSiteHandler>();
         return s;

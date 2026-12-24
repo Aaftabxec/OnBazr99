@@ -91,6 +91,7 @@ export const api = {
   setPassword: (token: string, email: string, password: string) =>
     call<{ saved: boolean }>('PUT', '/api/users/password', { email, password }, token),
   templates: (category?: string) => call<Template[]>('GET', '/api/templates' + (category ? `?category=${category}` : '')),
+  refreshSites: (token: string) => call<{ updated: number; skipped: string[] }>('POST', '/api/admin/refresh-sites', undefined, token),
   myBusinesses: (token: string) => call<Managed[]>('GET', '/api/my/businesses', undefined, token),
   getSite: (token: string, id: string) => call<SiteInfo>('GET', `/api/businesses/${id}/site`, undefined, token),
   applyTemplate: (token: string, id: string, templateId: string, content: SiteContent) =>

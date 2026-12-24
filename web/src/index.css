@@ -257,3 +257,34 @@ label input, label select, label textarea { font-weight: 400; }
 .row-actions .btn:disabled { cursor:not-allowed; }
 
 .no-price { font-size:.8rem; font-weight:400; color:#8a5a00; }
+
+/* dashboard: heading band, summary numbers and one card per business */
+.dash { display:grid; gap:20px; }
+.dash > .error, .dash > .ok { margin:0; }
+.dash-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px; padding:24px 28px; border-radius:18px; color:#fff; background:linear-gradient(135deg, var(--brand), var(--brand-dark)); }
+.dash-head h1 { margin:0; font-size:1.8rem; }
+.dash-head p { margin:4px 0 0; opacity:.85; }
+.dash-actions { display:flex; flex-wrap:wrap; gap:10px; }
+.dash-actions .btn { margin:0; }
+.dash-head .btn { background:#fff; border-color:#fff; color:var(--brand-dark); }
+.dash-head .btn.secondary { background:transparent; border-color:rgba(255,255,255,.6); color:#fff; }
+.dash-head .btn.secondary:hover { background:rgba(255,255,255,.14); }
+.stats { display:grid; grid-template-columns:repeat(4, 1fr); gap:14px; margin:0; }
+.stats div { display:flex; flex-direction:column; padding:16px 20px; background:#fff; border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); }
+.stats dt { color:var(--muted); font-size:.85rem; font-weight:600; }
+.stats dd { margin:0; font-size:2rem; font-weight:800; }
+.dash .list-head { margin:4px 0 14px; }
+.dash .list-head h2 { margin:0; font-size:1.25rem; }
+input.dash-find { width:min(280px, 100%); }
+.biz-grid { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap:16px; }
+.biz { display:flex; flex-direction:column; gap:12px; padding:20px; background:#fff; border:1px solid var(--line); border-radius:16px; box-shadow:var(--shadow); }
+.biz-head { display:flex; align-items:center; gap:12px; }
+.biz-head > div { flex:1; min-width:0; overflow-wrap:anywhere; }
+.biz-head h3 { margin:0; font-size:1.1rem; }
+.biz-head .chip { margin:0; }
+.biz-mark { display:grid; place-items:center; flex:none; width:46px; height:46px; border-radius:12px; background:#e4f2ee; color:var(--brand); font-size:1.3rem; font-weight:800; }
+.chip.wait { background:#fff1d2; color:#7a5200; }
+.biz .plan { margin:0; }
+.biz .row-actions { flex-basis:auto; margin-top:auto;grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:10px; }
+.dash .requests, .dash .deals-edit { margin:0; padding:20px; background:#fff; border:1px solid var(--line); border-radius:16px; box-shadow:var(--shadow); }
+@media (max-width:700px) { .stats { grid-template-columns:repeat(2, 1fr); } .dash-head { padding:20px; } }

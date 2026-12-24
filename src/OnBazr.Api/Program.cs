@@ -295,6 +295,9 @@ api.MapPut("/businesses/{id:guid}/listing", async (
     Guid id, [FromBody] UpdateListingCommand cmd, ClaimsPrincipal user, UpdateListingHandler h, CancellationToken ct) =>
     ToHttp(await h.HandleAsync(id, cmd, Caller(user), ct), r => Results.Ok(r))).RequireAuthorization();
 
+api.MapPost("/admin/refresh-sites", async (ClaimsPrincipal user, RefreshTemplateSitesHandler h, CancellationToken ct) =>
+    ToHttp(await h.HandleAsync(Caller(user), ct), r => Results.Ok(r))).RequireAuthorization("Admin");
+
 api.MapGet("/staff", async (ClaimsPrincipal user, ListStaffHandler h, CancellationToken ct) =>
     ToHttp(await h.HandleAsync(Caller(user), ct), r => Results.Ok(r))).RequireAuthorization("Admin");
 

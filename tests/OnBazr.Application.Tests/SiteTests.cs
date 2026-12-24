@@ -354,6 +354,25 @@ public class SiteHandlerTests
     }
 
     [Fact]
+    public async Task Admin_can_republish_existing_template_sites_without_changing_them()
+    {
+        var apply = new ApplyTemplateHandler(repo, storage, images, new FixedClock(Now), new FakeUow());
+        await apply.HandleAsync(shop.Id, "perfume-1", Content(), new(ownerId, UserRole.Owner), default);
+        var saved = shop.SiteContentJson;
+        repo.Listed = [new(shop.Id, shop.Name, shop.Subdomain, "Active", null, "Template", "perfume-1", "Hosted", "perfume")];
+        storage.Sites.Clear();
+        var refresh = new RefreshTemplateSitesHandler(repo, storage, images);
+
+        Assert.Equal(ErrorKind.Forbidden, (await refresh.HandleAsync(new(Guid.NewGuid(), UserRole.Manager), default)).Error!.Kind);
+        Assert.Empty(storage.Sites);
+
+        var r = await refresh.HandleAsync(new(Guid.NewGuid(), UserRole.Admin), default);
+        Assert.Equal(1, r.Value!.Updated);
+        Assert.Contains(storage.Sites["shop1"], f => f.Path == "index.html");
+        Assert.Equal(saved, shop.SiteContentJson);
+    }
+
+    [Fact]
     public async Task Unknown_template_is_a_validation_error()
     {
         var h = new ApplyTemplateHandler(repo, storage, images, new FixedClock(Now), new FakeUow());

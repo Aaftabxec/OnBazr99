@@ -77,8 +77,9 @@ public sealed class FakeBusinesses : IBusinessRepository
     public Task<string?> ResolveLiveSubdomainAsync(string? subdomain, string? customDomain, DateTimeOffset now, CancellationToken ct) =>
         Task.FromResult(Items.Where(b => b.HostingMode == HostingMode.Hosted && b.IsLive(now) && (b.Subdomain == subdomain || (customDomain != null && b.CustomDomain == customDomain))).Select(b => b.Subdomain).FirstOrDefault());
     public Task<Business?> GetBySubdomainAsync(string s, CancellationToken ct) => Task.FromResult(Items.FirstOrDefault(b => b.Subdomain == s));
+    public List<ManagedBusiness> Listed = [];
     public Task<IReadOnlyList<ManagedBusiness>> ListForUserAsync(Guid userId, bool isStaff, CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<ManagedBusiness>>([]);
+        Task.FromResult<IReadOnlyList<ManagedBusiness>>(Listed);
     public Task<IReadOnlyList<LiveSite>> ListLiveHostedAsync(DateTimeOffset now, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<LiveSite>>(Items.Where(b => b.HostingMode == HostingMode.Hosted && b.IsLive(now)).Select(b => new LiveSite(b.Subdomain, b.SiteUpdatedAt)).ToList());
     public Task<PagedResult<BusinessSummary>> SearchAsync(BusinessSearchCriteria c, DateTimeOffset now, CancellationToken ct) =>
