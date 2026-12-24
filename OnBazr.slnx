@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OnBazr.Api/OnBazr.Api.csproj" />
+    <Project Path="src/OnBazr.Application/OnBazr.Application.csproj" />
+    <Project Path="src/OnBazr.Domain/OnBazr.Domain.csproj" />
+    <Project Path="src/OnBazr.Infrastructure/OnBazr.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OnBazr.Application.Tests/OnBazr.Application.Tests.csproj" />
+    <Project Path="tests/OnBazr.Domain.Tests/OnBazr.Domain.Tests.csproj" />
+  </Folder>
+</Solution>
