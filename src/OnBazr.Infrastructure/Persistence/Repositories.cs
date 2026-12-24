@@ -173,6 +173,8 @@ public sealed class BusinessRepository(OnBazrDbContext db, string baseDomain, bo
             r.PriceFrom, r.PriceTo,
             r.HostingMode == HostingMode.ListingOnly ? r.ExternalUrl
                 : r.CustomDomain is not null ? $"https://{r.CustomDomain}"
+                // On a developer's machine there is no HTTPS or wildcard host, so stay on the address already open.
+                : baseDomain.Equals("localhost", StringComparison.OrdinalIgnoreCase) ? $"/sites/{r.Subdomain}/"
                 : pathSites ? $"https://{baseDomain}/sites/{r.Subdomain}/"
                 : $"https://{r.Subdomain}.{baseDomain}")).ToList();
 
