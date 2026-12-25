@@ -55,6 +55,8 @@ public static class SqliteUpgrades
                 "BusinessId" TEXT NOT NULL,
                 "PaidByUserId" TEXT NOT NULL,
                 "AmountPaise" INTEGER NOT NULL,
+                "BasePaise" INTEGER NOT NULL DEFAULT 0,
+                "GstPercent" INTEGER NOT NULL DEFAULT 0,
                 "Currency" TEXT NOT NULL,
                 "Provider" TEXT NOT NULL,
                 "ProviderOrderId" TEXT NOT NULL,
@@ -96,6 +98,17 @@ public static class SqliteUpgrades
             .SingleAsync(ct) > 0;
         if (!hasPasswordColumn)
             await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Users\" ADD COLUMN \"PasswordHash\" TEXT NULL", ct);
+
+        async Task AddColumnIfMissing(string table, string column, string definition)
+        {
+            var has = await db.Database
+                .SqlQueryRaw<int>($"SELECT COUNT(*) AS \"Value\" FROM pragma_table_info('{table}') WHERE name = '{column}'")
+                .SingleAsync(ct) > 0;
+            if (!has) await db.Database.ExecuteSqlRawAsync($"ALTER TABLE \"{table}\" ADD COLUMN \"{column}\" {definition}", ct);
+        }
+        await AddColumnIfMissing("Businesses", "RenewalReminderStage", "INTEGER NOT NULL DEFAULT 0");
+        await AddColumnIfMissing("Payments", "BasePaise", "INTEGER NOT NULL DEFAULT 0");
+        await AddColumnIfMissing("Payments", "GstPercent", "INTEGER NOT NULL DEFAULT 0");
 
         var hasSelfColumn = await db.Database
             .SqlQueryRaw<int>("SELECT COUNT(*) AS \"Value\" FROM pragma_table_info('Users') WHERE name = 'SelfRegistered'")

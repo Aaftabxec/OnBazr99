@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using OnBazr.Application.Abstractions;
@@ -64,6 +64,13 @@ public static class DependencyInjection
             new HttpClient { Timeout = TimeSpan.FromSeconds(15) }, sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<PaymentOptions>>()));
         else if (isDevelopment) s.AddSingleton<IPaymentGateway, SimulatedPaymentGateway>();
         else s.AddSingleton<IPaymentGateway, NoPaymentGateway>();
+        // Who the invoice is from. With no GST number set, the page says "Payment receipt" and not "Tax invoice".
+        s.AddSingleton(new InvoiceSeller(
+            string.IsNullOrWhiteSpace(config["Invoice:SellerName"]) ? "OnBazr" : config["Invoice:SellerName"]!,
+            config["Invoice:Gstin"], config["Invoice:Address"]));
+        s.AddScoped<ListPaymentsHandler>();
+        s.AddScoped<GetInvoiceHandler>();
+        s.AddScoped<SendRenewalRemindersHandler>();
         s.AddScoped<IOrderRepository, OrderRepository>();
         s.AddSingleton<OrderLimiter>();
         s.AddSingleton<IOrderAlerts, BackgroundOrderAlerts>();

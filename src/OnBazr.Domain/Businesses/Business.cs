@@ -152,6 +152,19 @@ public class Business : Entity
         var start = PaidUntil is { } p && p > now ? p : now;
         PaidUntil = start.AddYears(1);
         Status = BusinessStatus.Active;
+        RenewalReminderStage = 0;   // a new year starts with no reminders sent
+    }
+
+    /// <summary>
+    /// How far through the renewal reminders this shop is: 0 none, 1 about 30 days left, 2 about 7 days, 3 about 1 day,
+    /// 4 the year has ended. It only ever moves forward until the next payment, so no reminder is sent twice.
+    /// </summary>
+    public int RenewalReminderStage { get; private set; }
+
+    public void MarkReminderSent(int stage)
+    {
+        if (stage is < 1 or > 4) throw new DomainException("Unknown reminder.");
+        if (stage > RenewalReminderStage) RenewalReminderStage = stage;
     }
 
     /// <summary>Renewal opens this many days before the due date, so a shop can never be paid more than a year or so ahead.</summary>

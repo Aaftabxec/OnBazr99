@@ -10,6 +10,9 @@ export type ShopOrder = {
   id: string; reference: string; customerName: string; phone: string; address: string | null; note: string | null
   lines: OrderLine[]; totalPaise: number | null; status: 'New' | 'Confirmed' | 'Completed' | 'Cancelled'; createdAt: string
 }
+export type PaymentSummary = {
+  id: string; invoiceNumber: string; paidAt: string; basePaise: number; gstPercent: number; gstPaise: number; totalPaise: number; method: string
+}
 export type PaymentQuote = { enabled: boolean; basePaise: number; gstPaise: number; totalPaise: number; currency: string; renewFrom: string | null }
 export type OnlineOrder = { orderId: string; keyId: string; amountPaise: number; currency: string; businessName: string; provider: string }
 export type Template ={ id: string; categorySlug: string; name: string; layout: string; accent: string; background: string; surface: string; ink: string; accentInk: string; serif: boolean }
@@ -134,6 +137,13 @@ export const api = {
   shopOrders: (token: string, id: string) => call<ShopOrder[]>('GET', `/api/businesses/${id}/orders`, undefined, token),
   setOrderStatus: (token: string, id: string, orderId: string, status: string) =>
     call<ShopOrder>('POST', `/api/businesses/${id}/orders/${orderId}/status`, { status }, token),
+  payments: (token: string, id: string) => call<PaymentSummary[]>('GET', `/api/businesses/${id}/payments`, undefined, token),
+  /** The invoice is a ready-made page, so it comes back as text, not JSON. */
+  invoiceHtml: async (token: string, id: string, paymentId: string) => {
+    const res = await fetch(`${BASE}/api/businesses/${id}/payments/${paymentId}/invoice`, { headers: { authorization: `Bearer ${token}` } })
+    if (!res.ok) throw new Error(res.status === 403 ? 'Only the owner can see invoices.' : 'Could not load the invoice.')
+    return res.text()
+  },
   paymentQuote: (token: string, id: string) =>
     call<PaymentQuote>('GET', `/api/businesses/${id}/payments/quote`, undefined, token),
   startOnlinePayment: (token: string, id: string) =>

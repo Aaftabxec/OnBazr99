@@ -15,6 +15,8 @@ public interface IEmailSender
     Task SendStaffInviteAsync(string email, string name, string role, CancellationToken ct);
     Task SendTeamInviteAsync(string email, string name, string shopName, CancellationToken ct);
     Task SendNewOrderAsync(string email, string shopName, Guid businessId, OrderAlert order, CancellationToken ct);
+    /// <param name="daysLeft">Whole days until the year ends. Zero or less means it has ended.</param>
+    Task SendRenewalReminderAsync(string email, string shopName, Guid businessId, int daysLeft, DateTimeOffset paidUntil, CancellationToken ct);
 }
 
 /// <summary>What a shop is told when an order arrives.</summary>
@@ -94,6 +96,9 @@ public interface IPaymentRepository
 {
     Task AddAsync(Payment payment, CancellationToken ct);
     Task<Payment?> GetByOrderIdAsync(string providerOrderId, CancellationToken ct);
+    Task<Payment?> GetByIdAsync(Guid id, CancellationToken ct);
+    /// <summary>Paid payments only, newest first.</summary>
+    Task<IReadOnlyList<Payment>> ListPaidForBusinessAsync(Guid businessId, CancellationToken ct);
 }
 
 public interface IOrderRepository
@@ -118,4 +123,6 @@ public interface IBusinessRepository
     /// <summary>Hosted businesses that are live now, for sitemaps.</summary>
     Task<IReadOnlyList<LiveSite>> ListLiveHostedAsync(DateTimeOffset now, CancellationToken ct);
     Task<PagedResult<BusinessSummary>> SearchAsync(BusinessSearchCriteria criteria, DateTimeOffset now, CancellationToken ct);
+    /// <summary>Businesses that have been paid for at some point and are still marked active, for renewal reminders.</summary>
+    Task<IReadOnlyList<Business>> ListActivePaidAsync(CancellationToken ct);
 }

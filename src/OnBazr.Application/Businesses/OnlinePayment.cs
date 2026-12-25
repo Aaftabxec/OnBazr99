@@ -77,7 +77,7 @@ public sealed class StartOnlinePaymentHandler(
         }
         try
         {
-            var payment = Payment.Create(b.Id, caller.Id, fee.TotalPaise, gateway.ProviderName, order.Id, clock.UtcNow);
+            var payment = Payment.Create(b.Id, caller.Id, fee.BasePaise, fee.GstPercent, gateway.ProviderName, order.Id, clock.UtcNow);
             await payments.AddAsync(payment, ct);
             await uow.SaveChangesAsync(ct);
         }

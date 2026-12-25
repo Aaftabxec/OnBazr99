@@ -67,6 +67,9 @@ namespace OnBazr.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("PaidUntil")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<int>("RenewalReminderStage")
+                        .HasColumnType("int");
+
                     b.PrimitiveCollection<string>("PaymentOptions")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -303,6 +306,12 @@ namespace OnBazr.Infrastructure.Persistence.Migrations
 
                     b.Property<long>("AmountPaise")
                         .HasColumnType("bigint");
+
+                    b.Property<long>("BasePaise")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("GstPercent")
+                        .HasColumnType("int");
 
                     b.Property<Guid>("BusinessId")
                         .HasColumnType("uniqueidentifier");

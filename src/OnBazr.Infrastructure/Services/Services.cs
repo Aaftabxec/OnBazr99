@@ -75,6 +75,9 @@ public sealed class NotConfiguredEmailSender(ILogger<NotConfiguredEmailSender> l
 
     public Task SendNewOrderAsync(string email, string shopName, Guid businessId, OrderAlert order, CancellationToken ct)
         => throw new InvalidOperationException("Email delivery is not configured.");
+
+    public Task SendRenewalReminderAsync(string email, string shopName, Guid businessId, int daysLeft, DateTimeOffset paidUntil, CancellationToken ct)
+        => throw new InvalidOperationException("Email delivery is not configured.");
 }
 
 /// <summary>
@@ -122,6 +125,12 @@ public sealed class LogEmailSender(ILogger<LogEmailSender> log) : IEmailSender
     public Task SendNewOrderAsync(string email, string shopName, Guid businessId, OrderAlert order, CancellationToken ct)
     {
         log.LogWarning("DEV EMAIL to {Email}: new order {Reference} for {Shop} ({Count} items)", email, order.Reference, shopName, order.Lines.Count);
+        return Task.CompletedTask;
+    }
+
+    public Task SendRenewalReminderAsync(string email, string shopName, Guid businessId, int daysLeft, DateTimeOffset paidUntil, CancellationToken ct)
+    {
+        log.LogWarning("DEV EMAIL to {Email}: renewal reminder for {Shop}, {Days} days left", email, shopName, daysLeft);
         return Task.CompletedTask;
     }
 }
@@ -186,6 +195,29 @@ public sealed class SmtpEmailSender(
             "Please call the customer to confirm. They will pay you directly, at the shop or on delivery.\n\n" +
             $"Confirm or cancel the order here (open the Orders tab): {where}";
         return SendAsync(email, $"New order {order.Reference} for {safeShop}", body, ct);
+    }
+
+    public Task SendRenewalReminderAsync(string email, string shopName, Guid businessId, int daysLeft, DateTimeOffset paidUntil, CancellationToken ct)
+    {
+        var url = platform.Value.PublicUrl.TrimEnd('/');
+        var safeShop = new string(shopName.Where(c => !char.IsControl(c)).ToArray());
+        var where = string.IsNullOrWhiteSpace(url) ? "your OnBazr dashboard" : $"{url}/admin";
+        var date = paidUntil.ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+        var (subject, lead) = daysLeft switch
+        {
+            <= 0 => ($"{safeShop}: your OnBazr year has ended",
+                $"The year for {safeShop} on OnBazr ended on {date}. Your website and listing are no longer shown to shoppers."),
+            1 => ($"{safeShop}: your OnBazr year ends tomorrow",
+                $"The year for {safeShop} on OnBazr ends tomorrow ({date})."),
+            _ => ($"{safeShop}: your OnBazr year ends in {daysLeft} days",
+                $"The year for {safeShop} on OnBazr ends on {date}, in {daysLeft} days."),
+        };
+        var action = daysLeft <= 0
+            ? "To put your website and listing back online, renew for another year. Your products and settings are kept."
+            : "To keep your website and listing online without a break, renew before then. The new year is added after your current one ends, so nothing is lost by renewing early.";
+        return SendAsync(email, subject,
+            $"Hello,\n\n{lead}\n\n{action}\n\nRenew here: sign in at {where} and press the Renew button next to your shop, or pay the OnBazr team directly.\n\n" +
+            "If you have already renewed, you can ignore this email.", ct);
     }
 
     private async Task SendAsync(string email, string subject, string body, CancellationToken ct)

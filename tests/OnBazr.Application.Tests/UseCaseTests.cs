@@ -67,7 +67,7 @@ public class RecordPaymentTests
         var repo = new FakeBusinesses();
         var b = Business.Register("Shop", "shop1", Guid.NewGuid(), "Area", "", [], SiteSource.Template, HostingMode.Hosted, null, Now);
         repo.Items.Add(b);
-        var handler = new RecordPaymentHandler(repo, new FixedClock(Now), new FakeUow());
+        var handler = new RecordPaymentHandler(repo, new FakePayments(), new AnnualFee(), new FixedClock(Now), new FakeUow());
 
         var denied = await handler.HandleAsync(b.Id, new(Guid.NewGuid(), UserRole.Owner), default);
         Assert.Equal(ErrorKind.Forbidden, denied.Error!.Kind);

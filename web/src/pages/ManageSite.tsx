@@ -5,6 +5,7 @@ import { useAuth } from '../auth'
 import ListingForm from './ListingForm'
 import TeamForm from './TeamForm'
 import OrdersPanel from './OrdersPanel'
+import PaymentsPanel from './PaymentsPanel'
 import PayButton from './PayButton'
 import PlanStatus from './PlanStatus'
 import ProductsEditor from './ProductsEditor'
@@ -20,7 +21,7 @@ export default function ManageSite() {
   const [showAll, setShowAll] = useState(false)
   const [templateId, setTemplateId] = useState('')
   const [content, setContent] = useState<SiteContent>(blank)
-  const [tab, setTab] = useState<'listing' | 'team' | 'template' | 'products' | 'orders' | 'upload'>('listing')
+  const [tab, setTab] = useState<'listing' | 'team' | 'template' | 'products' | 'orders' | 'payments' | 'upload'>('listing')
   const [newOrders, setNewOrders] = useState(0)
   const [file, setFile] = useState<File | null>(null)
   const [msg, setMsg] = useState('')
@@ -113,6 +114,7 @@ export default function ManageSite() {
       <div className="tabs" role="tablist">
         <button role="tab" aria-selected={tab === 'listing'} className={tab === 'listing' ? 'on' : ''} onClick={() => setTab('listing')}>Listing and keywords</button>
         <button role="tab" aria-selected={tab === 'team'} className={tab === 'team' ? 'on' : ''} onClick={() => setTab('team')}>Team logins</button>
+        <button role="tab" aria-selected={tab === 'payments'} className={tab === 'payments' ? 'on' : ''} onClick={() => setTab('payments')}>Payments and invoices</button>
         {hosted && <>
         {templateSite && <button role="tab" aria-selected={tab === 'products'} className={tab === 'products' ? 'on' : ''} onClick={() => setTab('products')}>Products</button>}
         <button role="tab" aria-selected={tab === 'orders'} className={tab === 'orders' ? 'on' : ''} onClick={() => setTab('orders')}>
@@ -179,6 +181,8 @@ export default function ManageSite() {
           </p>
           {feedback}
         </div>
+      ) : tab === 'payments' ? (
+        <PaymentsPanel token={token} businessId={id} />
       ) : tab === 'orders' ? (
         <OrdersPanel token={token} businessId={id} onCount={setNewOrders} />
       ) : (

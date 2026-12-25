@@ -49,7 +49,8 @@ public static class SiteSeeder
                 business.UpdateListing(listing.Area, listing.Tagline);
                 business.SetKeywords(listing.Keywords ?? []);
                 business.SetPaymentOptions(listing.PaymentOptions ?? []);
-                if (!business.IsLive(now)) business.RecordAnnualPayment(now);
+                // A sample shop is only given its first year when it is created. When that year ends it needs a real
+                // payment like any other shop; restarting the app must not renew it for free.
             }
             business.MarkSiteUploaded(now);
 

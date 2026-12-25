@@ -1,12 +1,12 @@
 # OnBazr: Project Requirements Document
 
-Version 1.0, dated 23 December 2026. Status describes the `Dev` branch on that date.
+Version 1.1, dated 24 December 2026. Status describes the `Dev` branch on that date. Version 1.1 records the move from code sign-in to passwords, public sign-up and the request flow, product categories, orders, online payment of the yearly fee, invoices, renewal reminders and the legal pages.
 
 ## 1. Purpose
 
 OnBazr is a managed website platform for local businesses with a searchable directory on top. A shopper searches the directory, finds a business and visits that business's own website.
 
-Shops get hosting and a web presence without handling the technical work. E-commerce and delivery are planned for later.
+Shops get hosting and a web presence without handling the technical work. Shoppers can place orders on a shop's website; they pay the shop directly, and OnBazr does not handle that money. Delivery is planned for later.
 
 ## 2. Users
 
@@ -39,9 +39,10 @@ Status key: **Done**, **Partial**, **Pending**, **Parked**.
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| A1 | Passwordless sign-in with a 6 digit code sent by email. | Done |
-| A2 | A code lasts 10 minutes, allows 5 attempts, and at most 5 codes an hour are issued per email. | Done |
-| A3 | A session lasts 8 hours. It ends at once if the account is switched off or its role changes. | Done |
+| A1 | Sign-in with email and password. Passwords are stored as PBKDF2 hashes. (Replaces the earlier 6 digit email code.) | Done |
+| A2 | Five wrong passwords lock the account for 15 minutes. An admin can reset a password. | Done |
+| A3 | A session lasts 8 hours. It ends at once if the account is switched off, its role changes or its password is changed. | Done |
+| A4 | Anyone can sign up for an owner account. Sign-ups are limited to 30 an hour for the whole site, and cannot take over an existing account. | Done |
 
 ### 5.2 Businesses and payments
 
@@ -50,7 +51,9 @@ Status key: **Done**, **Partial**, **Pending**, **Parked**.
 | B1 | Staff register a business with name, web address, category, area, tagline, keywords, payment options, price range and owner. | Done |
 | B2 | Web addresses are unique and reserved words are refused. | Done |
 | B3 | Staff record the annual payment. The site and listing are public only while it is current. | Done |
-| B4 | GST calculation, invoices and renewal reminders. | Pending |
+| B4 | GST calculation (Rs 5,000 + 18% = Rs 5,900), a payment record and printable invoice for every payment, and renewal reminder emails about 30 days, 7 days and 1 day before the year ends and once when it has ended. The invoice is a "Payment receipt" until a GST number is set in the `Invoice` settings, then a "Tax invoice". | Done |
+| B6 | An owner submits a request to list a business. Staff approve or reject it. An approved shop is Pending until the yearly fee is paid. | Done |
+| B7 | The owner pays the yearly fee online (Razorpay) and the shop goes live. A signed webhook also makes it live if the owner closes the page. Needs live Razorpay keys, not yet tested with real money. | Done (needs keys) |
 | B5 | Admins add, change and switch off staff users in the app. Nobody can demote or switch off their own account. | Done |
 
 ### 5.3 Directory and search
@@ -68,7 +71,7 @@ A shop has one of these:
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| W1 | Template: 5 categories with 5 templates each, filled through a simple form, up to 60 products. Owners see a drawing of each template and can preview it with their own details at computer or phone size. | Done |
+| W1 | Template: 5 categories with 5 templates each, filled through a simple form, up to 300 products in up to 30 categories (headings and jump links on the page), with up to 400 product photos. A shop can turn on Add to cart and Buy now. Orders are saved without any online payment, the shop's owner and team are emailed, and the order list is in the Orders tab. Prices are always taken from the shop's saved list. Owners see a drawing of each template and can preview it with their own details at computer or phone size. | Done |
 | W2 | Owners upload product photos (JPG, PNG or WebP) in the template form, or give an image link. Photos are shrunk in the browser before upload. | Done |
 | W3 | Upload a static website as a zip (up to 25 MB, 10 MB per file, 40 MB unpacked, 2000 files). | Done |
 | W4 | Listing only: the directory links to the shop's existing website. | Done |
@@ -135,14 +138,14 @@ Recommended before launch: serve uploaded shop sites from a separate domain from
 3. Domain registration, trademark check, then subdomains and certificates.
 4. A hosting plan without the free plan's daily limits.
 5. Database backups.
-6. Review of the startup step that publishes the shops in the `sites` folder and marks them paid.
+6. Review of the startup step that publishes the shops in the `sites` folder. Done in part: it no longer renews expired seeded shops on restart. It still re-publishes the seeded shops' content at every start, which would overwrite an owner's edits to a seeded shop.
 7. Shop owner confirmation of the details on seeded shop sites.
-8. Privacy policy and terms of service.
+8. Privacy policy and terms of service. Drafted and linked in the footer (`/privacy`, `/terms`). A lawyer should review them and the contact details should be added once decided.
 9. Google and Bing submission.
 
 ## 9. Parked
 
-* **E-commerce and payments.** Collecting and paying out other businesses' money may fall under RBI payment aggregator rules. Take advice from a chartered accountant or lawyer before building.
+* **Collecting shoppers' money for shops.** Orders are placed without online payment. Collecting and paying out other businesses' money may fall under RBI payment aggregator rules. Take advice from a chartered accountant or lawyer before building. (OnBazr's own yearly fee is collected online, which is a different matter.)
 * **Delivery.**
 * **Website Builder.**
 

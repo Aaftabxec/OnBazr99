@@ -127,7 +127,7 @@ public class RequestTests
         await Approve().HandleAsync(id, new(null), Staff, default);
         var shop = businesses.Items.Single();
 
-        var paid = await new RecordPaymentHandler(businesses, clock, uow).HandleAsync(shop.Id, Staff, default);
+        var paid = await new RecordPaymentHandler(businesses, new FakePayments(), new AnnualFee(), clock, uow).HandleAsync(shop.Id, Staff, default);
 
         Assert.True(paid.IsSuccess);
         Assert.True(shop.IsLive(Now));

@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+﻿import { useEffect, useState, type CSSProperties } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, type Business, type Category, type Deal, type Paged } from '../api'
 import { Icon, Street } from './Art'
@@ -35,6 +35,7 @@ export default function Home() {
   const [params] = useSearchParams()
   const q = params.get('q') ?? ''
   const category = params.get('category') ?? ''
+  const area = params.get('area') ?? ''
   const [result, setResult] = useState<Paged<Business> | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -44,13 +45,13 @@ export default function Home() {
   useEffect(() => {
     const t = setTimeout(() => {
       setLoading(true)
-      api.search({ q, category })
+      api.search({ q, category, area })
         .then(r => { setResult(r); setError('') })
         .catch(e => setError(e.message))
         .finally(() => setLoading(false))
     }, 250)
     return () => clearTimeout(t)
-  }, [q, category])
+  }, [q, category, area])
 
   const [slide, setSlide] = useState(0)
   useEffect(() => {
@@ -103,14 +104,18 @@ export default function Home() {
       {error && <p className="error" role="alert">{error}</p>}
       <h2 className="section-title"><span>Explore Businesses</span></h2>
       <p className="muted results" role="status">
-        {cats.find(c => c.slug === category)?.name}{' '}
+        {cats.find(c => c.slug === category)?.name}{area ? ` in ${area}` : ''}{' '}
         {loading ? 'Searching...' : result ? `${result.total} business${result.total === 1 ? '' : 'es'} found` : ''}
       </p>
 
       <ul className="grid">
         {result?.items.map(b => <BusinessCard key={b.id} b={b} cats={cats} />)}
       </ul>
-      {result && result.items.length === 0 && !loading && <p className="empty">No businesses match your search yet.</p>}
+      {result && result.items.length === 0 && !loading && <p className="empty">
+        {area ? `No businesses listed in ${area} yet. ` : 'No businesses match your search yet.'}
+        {area && <Link to={`/?${new URLSearchParams({ ...(q && { q }), ...(category && { category }), area: '' }).toString().replace(/&?area=$/, '')}`}
+          onClick={() => { try { localStorage.removeItem('onbazr.area') } catch { /* private mode */ } }}>Show all of Belagavi</Link>}
+      </p>}
 
       <aside className="owner">
         <div><h2>Own a shop listed here?</h2><p>Sign in to update your listing and website.</p></div>

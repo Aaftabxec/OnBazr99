@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
@@ -64,6 +64,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy("Staff", p => p.RequireRole(nameof(UserRole.Admin), nameof(UserRole.Manager)))
     .AddPolicy("Admin", p => p.RequireRole(nameof(UserRole.Admin)));
+
+if (builder.Configuration.GetValue("Reminders:Enabled", true))
+    builder.Services.AddHostedService<OnBazr.Api.RenewalReminderService>();
 
 var origins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? [];
 builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
@@ -272,6 +275,17 @@ api.MapPost("/payments/razorpay/webhook", async (
     log.LogWarning("Razorpay webhook could not be applied for order {OrderId}: {Reason}", orderId, r.Error!.Message);
     return Results.StatusCode(503);   // Razorpay will try again later
 });
+
+// Payment history and invoices, for the shop's owner and OnBazr staff.
+api.MapGet("/businesses/{id:guid}/payments", async (Guid id, ClaimsPrincipal user, ListPaymentsHandler h, CancellationToken ct) =>
+    ToHttp(await h.HandleAsync(id, Caller(user), ct), p => Results.Ok(p))).RequireAuthorization();
+
+api.MapGet("/businesses/{id:guid}/payments/{paymentId:guid}/invoice", async (
+    Guid id, Guid paymentId, ClaimsPrincipal user, GetInvoiceHandler h, HttpContext ctx, CancellationToken ct) =>
+{
+    ctx.Response.Headers["Cache-Control"] = "no-store";
+    return ToHttp(await h.HandleAsync(id, paymentId, Caller(user), ct), html => Results.Content(html, "text/html; charset=utf-8"));
+}).RequireAuthorization();
 
 // Orders. Visitors place them without signing in; the shop's owner and team see and manage them.
 api.MapPost("/sites/{subdomain}/orders", async (string subdomain, [FromBody] PlaceOrderBody body, PlaceOrderHandler h, CancellationToken ct) =>

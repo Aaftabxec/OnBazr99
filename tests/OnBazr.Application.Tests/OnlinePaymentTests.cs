@@ -11,6 +11,9 @@ public sealed class FakePayments : IPaymentRepository
     public List<Payment> Items = [];
     public Task AddAsync(Payment p, CancellationToken ct) { Items.Add(p); return Task.CompletedTask; }
     public Task<Payment?> GetByOrderIdAsync(string id, CancellationToken ct) => Task.FromResult(Items.FirstOrDefault(p => p.ProviderOrderId == id));
+    public Task<Payment?> GetByIdAsync(Guid id, CancellationToken ct) => Task.FromResult(Items.FirstOrDefault(p => p.Id == id));
+    public Task<IReadOnlyList<Payment>> ListPaidForBusinessAsync(Guid businessId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Payment>>(Items.Where(p => p.BusinessId == businessId && p.IsPaid).ToList());
 }
 
 public sealed class FakeGateway : IPaymentGateway

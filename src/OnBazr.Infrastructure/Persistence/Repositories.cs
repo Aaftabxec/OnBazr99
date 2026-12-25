@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using OnBazr.Application.Abstractions;
 using OnBazr.Application.Businesses;
 using OnBazr.Application.Common;
@@ -60,6 +60,13 @@ public sealed class PaymentRepository(OnBazrDbContext db) : IPaymentRepository
 
     public Task<Payment?> GetByOrderIdAsync(string providerOrderId, CancellationToken ct) =>
         db.Payments.FirstOrDefaultAsync(p => p.ProviderOrderId == providerOrderId, ct);
+
+    public Task<Payment?> GetByIdAsync(Guid id, CancellationToken ct) => db.Payments.FirstOrDefaultAsync(p => p.Id == id, ct);
+
+    public async Task<IReadOnlyList<Payment>> ListPaidForBusinessAsync(Guid businessId, CancellationToken ct) =>
+        // Sorted here because SQLite cannot order by DateTimeOffset.
+        (await db.Payments.AsNoTracking().Where(p => p.BusinessId == businessId && p.Status == PaymentStatus.Paid).ToListAsync(ct))
+            .OrderByDescending(p => p.PaidAt).ToList();
 }
 
 public sealed class OtpRepository(OnBazrDbContext db) : IOtpRepository
@@ -104,6 +111,9 @@ public sealed class BusinessRepository(OnBazrDbContext db, string baseDomain, bo
                         ((sub != null && b.Subdomain == sub) || (dom != null && b.CustomDomain == dom)))
             .Select(b => b.Subdomain).FirstOrDefaultAsync(ct);
     }
+
+    public async Task<IReadOnlyList<Business>> ListActivePaidAsync(CancellationToken ct) =>
+        await db.Businesses.Where(b => b.Status == BusinessStatus.Active && b.PaidUntil != null).ToListAsync(ct);
 
     public Task<Business?> GetBySubdomainAsync(string subdomain, CancellationToken ct) =>
         db.Businesses.Include(b => b.Members).FirstOrDefaultAsync(b => b.Subdomain == subdomain, ct);
@@ -173,7 +183,7 @@ public sealed class BusinessRepository(OnBazrDbContext db, string baseDomain, bo
             r.PriceFrom, r.PriceTo,
             r.HostingMode == HostingMode.ListingOnly ? r.ExternalUrl
                 : r.CustomDomain is not null ? $"https://{r.CustomDomain}"
-                // On a developer's machine there is no HTTPS or wildcard host, so stay on the address already open.
+                // On a developer PC there is no HTTPS or wildcard DNS, so stay on the address the page was opened from.
                 : baseDomain.Equals("localhost", StringComparison.OrdinalIgnoreCase) ? $"/sites/{r.Subdomain}/"
                 : pathSites ? $"https://{baseDomain}/sites/{r.Subdomain}/"
                 : $"https://{r.Subdomain}.{baseDomain}")).ToList();

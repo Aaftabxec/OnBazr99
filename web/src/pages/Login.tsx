@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+﻿import { useState, type FormEvent } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth'
 
@@ -31,6 +31,8 @@ export default function Login() {
 
   return (
     <form className="panel narrow" onSubmit={submit}>
+      <button type="button" className="btn back" onClick={() => nav('/')}>&larr; Back to home</button>
+      <Link to="/" className="brand" style={{ marginBottom: 12 }}><img src="/favicon.svg" alt="" />OnBazr</Link>
       <h2>{creating ? 'Create an account' : 'Sign in'}</h2>
       {creating && <label>Name<input required maxLength={120} autoComplete="name" value={name} onChange={e => setName(e.target.value)} /></label>}
       <label>Email<input type="email" required autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} /></label>
@@ -46,6 +48,7 @@ export default function Login() {
       <label className="inline"><input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} /> Show password</label>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn" disabled={busy}>{creating ? 'Create account' : 'Sign in'}</button>
+      <button type="button" className="btn secondary" onClick={() => nav('/')}>Cancel</button>
       <p className="muted switch">
         {creating ? 'Already have an account? ' : 'New here? '}
         <button type="button" className="link" onClick={() => switchTo(!creating)}>{creating ? 'Sign in' : 'Create an account'}</button>

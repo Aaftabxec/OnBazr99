@@ -1,4 +1,4 @@
-﻿using OnBazr.Application.Abstractions;
+using OnBazr.Application.Abstractions;
 using OnBazr.Application.Businesses;
 using OnBazr.Application.Common;
 using OnBazr.Domain.Businesses;
@@ -28,6 +28,14 @@ public sealed class FakeEmail : IEmailSender
         return Task.CompletedTask;
     }
     public Task SendNewOrderAsync(string email, string shopName, Guid businessId, OrderAlert order, CancellationToken ct) => Task.CompletedTask;
+    public List<(string Email, string Shop, int DaysLeft)> Reminders = [];
+    public bool FailReminders;
+    public Task SendRenewalReminderAsync(string email, string shopName, Guid businessId, int daysLeft, DateTimeOffset paidUntil, CancellationToken ct)
+    {
+        if (FailReminders) throw new InvalidOperationException("smtp down");
+        Reminders.Add((email, shopName, daysLeft));
+        return Task.CompletedTask;
+    }
 }
 public sealed class FixedCode(string code) : IOtpCodeGenerator { public string NewCode() => code; }
 public sealed class PlainHasher : IOtpHasher { public string Hash(string email, string code) => email + ":" + code; }
@@ -84,5 +92,7 @@ public sealed class FakeBusinesses : IBusinessRepository
         Task.FromResult<IReadOnlyList<LiveSite>>(Items.Where(b => b.HostingMode == HostingMode.Hosted && b.IsLive(now)).Select(b => new LiveSite(b.Subdomain, b.SiteUpdatedAt)).ToList());
     public Task<PagedResult<BusinessSummary>> SearchAsync(BusinessSearchCriteria c, DateTimeOffset now, CancellationToken ct) =>
         Task.FromResult(new PagedResult<BusinessSummary>([], 0, c.Page, c.PageSize));
+    public Task<IReadOnlyList<Business>> ListActivePaidAsync(CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Business>>(Items.Where(b => b.Status == BusinessStatus.Active && b.PaidUntil != null).ToList());
 }
 
