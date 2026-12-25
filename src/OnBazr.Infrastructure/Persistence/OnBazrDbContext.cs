@@ -16,6 +16,7 @@ public class OnBazrDbContext(DbContextOptions<OnBazrDbContext> options) : DbCont
     public DbSet<BusinessRequest> BusinessRequests => Set<BusinessRequest>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Order> Orders => Set<Order>();
+    public DbSet<CallLog> CallLogs => Set<CallLog>();
 
     Task IUnitOfWork.SaveChangesAsync(CancellationToken ct) => SaveChangesAsync(ct);
 
@@ -105,6 +106,15 @@ public class OnBazrDbContext(DbContextOptions<OnBazrDbContext> options) : DbCont
             e.Property(x => x.Address).HasMaxLength(300);
             e.Property(x => x.Note).HasMaxLength(300);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.HasOne<Business>().WithMany().HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        m.Entity<CallLog>(e =>
+        {
+            e.HasIndex(x => x.BusinessId);
+            e.Property(x => x.CalledBy).HasMaxLength(254);
+            e.Property(x => x.Phone).HasMaxLength(20);
+            e.Property(x => x.Remark).HasMaxLength(1000);
             e.HasOne<Business>().WithMany().HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Cascade);
         });
 

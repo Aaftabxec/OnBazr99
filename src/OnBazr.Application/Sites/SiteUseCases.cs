@@ -1,4 +1,4 @@
-using OnBazr.Application.Abstractions;
+﻿using OnBazr.Application.Abstractions;
 using OnBazr.Application.Common;
 using OnBazr.Domain.Businesses;
 using OnBazr.Domain.Common;
@@ -13,6 +13,8 @@ public interface ISiteStorage
     /// <summary>Atomically replaces the whole site for a subdomain.</summary>
     Task ReplaceAsync(string subdomain, IReadOnlyList<SiteFile> files, CancellationToken ct);
     Task<StoredFile?> OpenAsync(string subdomain, string path, CancellationToken ct);
+    /// <summary>Deletes the published site and the uploaded photos of a shop. Nothing happens if there are none.</summary>
+    Task DeleteAllAsync(string subdomain, CancellationToken ct);
 }
 
 internal static class SiteAccess
@@ -53,9 +55,16 @@ public sealed class ApplyTemplateHandler(
 
         try
         {
-            var used = TemplateSite.PhotoNames(content);
-            if (await TemplateSite.BuildAsync(theme, content, b.Subdomain, images, ct) is not { } files)
-                return Result<bool>.Fail(ErrorKind.Validation, "A product photo is missing. Upload it again.");
+            var files = TemplateRenderer.Render(theme, content, orderShop: b.Subdomain).ToList();
+            var used = (content.Products ?? [])
+                .Select(p => p.ImageUrl).Where(u => u is not null && u.StartsWith(SiteImages.Prefix, StringComparison.Ordinal))
+                .Select(u => u![SiteImages.Prefix.Length..]).Distinct().ToList();
+            foreach (var name in used)
+            {
+                var photo = SiteImages.IsName(name) ? await images.ReadAsync(b.Subdomain, name, ct) : null;
+                if (photo is null) return Result<bool>.Fail(ErrorKind.Validation, "A product photo is missing. Upload it again.");
+                files.Add(new SiteFile(SiteImages.Prefix + name, photo));
+            }
             b.ApplyTemplate(templateId, content.ToJson(), clock.UtcNow);
             await storage.ReplaceAsync(b.Subdomain, files, ct);
             await uow.SaveChangesAsync(ct);
@@ -66,57 +75,6 @@ public sealed class ApplyTemplateHandler(
             return Result<bool>.Ok(true);
         }
         catch (DomainException ex) { return Result<bool>.Fail(ErrorKind.Validation, ex.Message); }
-    }
-}
-
-internal static class TemplateSite
-{
-    public static List<string> PhotoNames(SiteContent content) => (content.Products ?? [])
-        .Select(p => p.ImageUrl).Where(u => u is not null && u.StartsWith(SiteImages.Prefix, StringComparison.Ordinal))
-        .Select(u => u![SiteImages.Prefix.Length..]).Distinct().ToList();
-
-    /// <summary>The files to publish, or null when a product photo is missing.</summary>
-    public static async Task<List<SiteFile>?> BuildAsync(
-        Theme theme, SiteContent content, string subdomain, ISiteImageStore images, CancellationToken ct)
-    {
-        var files = TemplateRenderer.Render(theme, content, orderShop: subdomain).ToList();
-        foreach (var name in PhotoNames(content))
-        {
-            var photo = SiteImages.IsName(name) ? await images.ReadAsync(subdomain, name, ct) : null;
-            if (photo is null) return null;
-            files.Add(new SiteFile(SiteImages.Prefix + name, photo));
-        }
-        return files;
-    }
-}
-
-public sealed record SiteRefresh(int Updated, IReadOnlyList<string> Skipped);
-
-/// <summary>
-/// Publishes every template site again from what its owner last saved, so a design change reaches existing clients.
-/// Uploaded sites are left alone and nothing the owner entered is changed.
-/// </summary>
-public sealed class RefreshTemplateSitesHandler(IBusinessRepository businesses, ISiteStorage storage, ISiteImageStore images)
-{
-    public async Task<Result<SiteRefresh>> HandleAsync(CurrentUser caller, CancellationToken ct)
-    {
-        if (caller.Role != UserRole.Admin) return Result<SiteRefresh>.Fail(ErrorKind.Forbidden, "Only an admin can update all websites.");
-
-        var updated = 0;
-        var skipped = new List<string>();
-        foreach (var listed in await businesses.ListForUserAsync(caller.Id, true, ct))
-        {
-            var b = await businesses.GetByIdAsync(listed.Id, ct);
-            if (b is null || b.SiteSource != SiteSource.Template || b.TemplateId is null) continue;
-            var content = SiteContent.FromJson(b.SiteContentJson);
-            var theme = TemplateCatalog.Find(b.TemplateId);
-            var files = content is null || theme is null ? null
-                : await TemplateSite.BuildAsync(theme, content, b.Subdomain, images, ct);
-            if (files is null) { skipped.Add(b.Name); continue; }
-            await storage.ReplaceAsync(b.Subdomain, files, ct);
-            updated++;
-        }
-        return Result<SiteRefresh>.Ok(new SiteRefresh(updated, skipped));
     }
 }
 

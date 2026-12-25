@@ -37,17 +37,33 @@ export default function DealsEditor({ token }: { token: string }) {
     catch (err) { setState({ ok: false, msg: (err as Error).message }) }
     input.value = ''
   }
-  const remove =(i: number) => { setItems(l => l.filter((_, j) => j !== i)); setState(null) }
-  const move = (i: number, by: number) => setItems(l => {
+  const remove = (i: number) => {
+    setItems(l => l.filter((_, j) => j !== i)); setState(null)
+    setEditing(e => e === null || e === i ? null : e > i ? e - 1 : e)
+  }
+  const move = (i: number, by: number) => {
     const j = i + by
-    if (j < 0 || j >= l.length) return l
-    const n = [...l];[n[i], n[j]] = [n[j], n[i]]
-    return n
-  })
+    if (j < 0 || j >= items.length) return
+    setItems(l => { const n = [...l];[n[i], n[j]] = [n[j], n[i]]; return n })
+    setEditing(e => e === i ? j : e === j ? i : e)
+  }
+
+  // Which deal is open for editing. Every other deal shows as a short summary with an Edit button.
+  const [editing, setEditing] = useState<number | null>(null)
+
+  /** Closes the open form, but only when it has a title, because a deal without one cannot be saved. */
+  function closeOpen(): boolean {
+    if (editing !== null && !items[editing]?.title.trim()) { setState({ ok: false, msg: 'Give this deal a title first.' }); return false }
+    return true
+  }
+  const edit = (i: number) => { if (closeOpen()) { setEditing(i); setState(null) } }
+  const done = () => { if (closeOpen()) { setEditing(null); setState({ ok: true, msg: 'Press Save to publish your changes.' }) } }
+  const add = () => { if (closeOpen()) { setItems(l => [...l, { ...blank }]); setEditing(items.length); setState(null) } }
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
-    try { const r = await api.saveDeals(token, items); setItems(r.items); setState({ ok: true, msg: 'Saved.' }) }
+    if (!closeOpen()) return
+    try { const r = await api.saveDeals(token, items); setItems(r.items); setEditing(null); setState({ ok: true, msg: 'Saved.' }) }
     catch (err) { setState({ ok: false, msg: (err as Error).message }) }
   }
 
@@ -55,7 +71,24 @@ export default function DealsEditor({ token }: { token: string }) {
     <form onSubmit={save} className="deals-edit">
       <h3>Deals / Offers</h3>
       {items.length === 0 && <p className="muted">No deals yet. The section is hidden on the home page.</p>}
-      {items.map((d, i) => (
+      {items.map((d, i) => editing !== i ? (
+        <div key={i} className="deal-sum">
+          <div className="deal-thumb">
+            {d.imageUrl ? (isVideo(d.imageUrl) ? <video src={d.imageUrl} muted playsInline /> : <img src={d.imageUrl} alt="" />) : <span>No picture</span>}
+          </div>
+          <div className="deal-info">
+            <strong>{d.title || 'Untitled deal'}</strong>
+            {d.text && <div className="muted">{d.text}</div>}
+            {d.buttonText && <div className="muted">Button: {d.buttonText}{d.link ? ' \u2192 ' + d.link : ''}</div>}
+          </div>
+          <div className="deal-actions">
+            <button type="button" className="btn" onClick={() => edit(i)}>Edit</button>
+            <button type="button" className="btn secondary" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move up">&uarr;</button>
+            <button type="button" className="btn secondary" onClick={() => move(i, 1)} disabled={i === items.length - 1} aria-label="Move down">&darr;</button>
+            <button type="button" className="btn secondary" onClick={() => remove(i)}>Remove</button>
+          </div>
+        </div>
+      ) : (
         <fieldset key={i}>
           <legend>Deal {i + 1}</legend>
           <div className="cols">
@@ -75,13 +108,14 @@ export default function DealsEditor({ token }: { token: string }) {
             <label>Button text<input maxLength={30} value={d.buttonText} onChange={e => change(i, { buttonText: e.target.value })} /></label>
             <label>Button link<input maxLength={500} placeholder="https://..." value={d.link} onChange={e => change(i, { link: e.target.value })} /></label>
           </div>
-          <button type="button" className="btn secondary" onClick={() => move(i, -1)} disabled={i === 0}>&uarr;</button>
-          <button type="button" className="btn secondary" onClick={() => move(i, 1)} disabled={i === items.length - 1}>&darr;</button>
-          <button type="button" className="btn secondary" onClick={() => remove(i)}>Remove</button>
+          <div className="row-actions">
+            <button type="button" className="btn" onClick={done}>Done</button>
+            <button type="button" className="btn secondary" onClick={() => remove(i)}>Remove</button>
+          </div>
         </fieldset>
       ))}
       <p>
-        <button type="button" className="btn secondary" disabled={items.length >= 12} onClick={() => { setItems(l => [...l, { ...blank }]); setState(null) }}>Add a deal</button>
+        <button type="button" className="btn secondary" disabled={items.length >= 12} onClick={add}>Add a deal</button>
         <button type="submit" className="btn">Save</button>
         {state && <span className={state.ok ? 'ok' : 'error'} role="status">{state.msg}</span>}
       </p>

@@ -2,6 +2,20 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { api, type Staff as Person, type StaffList } from '../api'
 import { useAuth } from '../auth'
+import ConfirmDialog, { type Ask } from '../ConfirmDialog'
+
+/** An on/off switch. Screen readers announce it as a switch with its state. */
+function Toggle({ label, on, disabled, onToggle }: { label: string; on: boolean; disabled?: boolean; onToggle: () => void }) {
+  return (
+    <span className="toggle-field">
+      <span className="toggle-label">{label}</span>
+      <button type="button" role="switch" aria-checked={on} aria-label={`${label}: ${on ? 'on' : 'off'}`}
+        className={on ? 'switch on' : 'switch'} disabled={disabled} onClick={onToggle}>
+        <span className="knob" />
+      </button>
+    </span>
+  )
+}
 
 export default function Staff() {
   const { session } = useAuth()
@@ -15,7 +29,8 @@ export default function Staff() {
   const [msg, setMsg] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const token = session?.role === 'Admin' ? session.token : ''
+  const [ask, setAsk] = useState<Ask | null>(null)   // the question window, when one is open
+  const token =session?.role === 'Admin' ? session.token : ''
 
   useEffect(() => {
     if (token) api.staff(token).then(setList).catch(e => setError(e.message))
@@ -46,13 +61,23 @@ export default function Staff() {
     } catch (err) { setError((err as Error).message) } finally { setBusy(false) }
   }
 
-  function change(p: Person, next: Partial<Pick<Person, 'role' | 'isActive'>>, question: string) {
-    if (!window.confirm(question)) return
-    run(() => api.updateStaff(token, p.id, { name: p.displayName, role: p.role, isActive: p.isActive, ...next }), 'Saved.')
+  function change(p: Person, next: Partial<Pick<Person, 'role' | 'isActive'>>, title: string, message: string, confirmLabel: string, danger = false) {
+    setAsk({ title, message, confirmLabel, danger,
+      onConfirm: () => { void run(() => api.updateStaff(token, p.id, { name: p.displayName, role: p.role, isActive: p.isActive, ...next }), 'Saved.') } })
+  }
+
+  function remove(p: Person) {
+    setAsk({
+      title: `Remove ${p.displayName}?`,
+      message: `${p.email} loses access to every shop at once. Their login stays as an ordinary account, and you can add them again later.`,
+      confirmLabel: 'Remove staff', danger: true,
+      onConfirm: () => { void run(() => api.removeStaff(token, p.id), `${p.email} was removed from the staff.`) },
+    })
   }
 
   return (
     <div className="panel">
+      {ask && <ConfirmDialog ask={ask} onCancel={() => setAsk(null)} />}
       <p><Link to="/admin">&larr; Back</Link></p>
       <h2>Staff</h2>
       <p className="muted">Admins and managers can manage every shop. Only admins can manage staff.</p>
@@ -71,13 +96,17 @@ export default function Staff() {
                   {!p.isActive && <span className="chip">Switched off</span>}
                   <br /><span className="muted">{p.email}{me && ' (you)'}</span>
                 </div>
-                {!me && <div>
-                  <button type="button" className="link" disabled={busy}
-                    onClick={() => change(p, { role: other }, `Change ${p.email} to ${other}?`)}>Make {other}</button>{' '}
-                  <button type="button" className="link" disabled={busy}
-                    onClick={() => change(p, { isActive: !p.isActive }, p.isActive
-                      ? `Switch off ${p.email}? They will be signed out at once.`
-                      : `Switch ${p.email} back on?`)}>{p.isActive ? 'Switch off' : 'Switch on'}</button>
+                {!me && <div className="staff-actions">
+                  <Toggle label="Admin" on={p.role === 'Admin'} disabled={busy}
+                    onToggle={() => p.role === 'Admin'
+                      ? change(p, { role: other }, 'Make a Manager?', `${p.email} will lose admin rights, such as managing staff.`, 'Make Manager')
+                      : change(p, { role: other }, 'Make an Admin?', `${p.email} will be able to manage staff and every shop.`, 'Make Admin')} />
+                  <Toggle label="Active" on={p.isActive} disabled={busy}
+                    onToggle={() => p.isActive
+                      ? change(p, { isActive: false }, 'Switch off this login?', `${p.email} will be signed out at once and cannot sign in until you switch them back on.`, 'Switch off', true)
+                      : change(p, { isActive: true }, 'Switch this login back on?', `${p.email} will be able to sign in again.`, 'Switch on')} />
+                  <button type="button" className="btn danger" disabled={busy}
+                    onClick={() => remove(p)}>Remove staff</button>
                 </div>}
               </li>
             )

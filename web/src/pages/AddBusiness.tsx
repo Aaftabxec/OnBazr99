@@ -64,8 +64,8 @@ export default function AddBusiness() {
         <label>Tagline<input value={form.tagline} onChange={set('tagline')} /></label>
         <label>Search keywords (comma separated)<input value={form.keywords} onChange={set('keywords')} /></label>
         <label>Payment options (comma separated)<input value={form.paymentOptions} onChange={set('paymentOptions')} placeholder="UPI, Cash" /></label>
-        <label>Price from (₹)<input type="number" min={0} value={form.priceFrom} onChange={set('priceFrom')} /></label>
-        <label>Price to (₹)<input type="number" min={0} value={form.priceTo} onChange={set('priceTo')} /></label>
+        <label>Price from (Rs)<input type="number" min={0} value={form.priceFrom} onChange={set('priceFrom')} /></label>
+        <label>Price to (Rs)<input type="number" min={0} value={form.priceTo} onChange={set('priceTo')} /></label>
         <label>Site hosting
           <select value={form.hostingMode} onChange={set('hostingMode')}>
             <option value="0">Hosted by OnBazr</option>

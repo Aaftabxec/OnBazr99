@@ -77,7 +77,7 @@ A shop has one of these:
 | W4 | Listing only: the directory links to the shop's existing website. | Done |
 | W5 | Website Builder. | Parked |
 
-Categories: Perfume and fragrance; Islamic and gifts; Fashion and clothing; Food and restaurants; Services.
+Categories: Perfume and fragrance; Religious and gifts; Fashion and clothing; Food and restaurants; Services.
 
 Addresses:
 

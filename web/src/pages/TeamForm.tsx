@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, type Team } from '../api'
+import ConfirmDialog, { type Ask } from '../ConfirmDialog'
 
 export default function TeamForm({ token, id }: { token: string; id: string }) {
   const [team, setTeam] = useState<Team | null>(null)
@@ -9,6 +10,7 @@ export default function TeamForm({ token, id }: { token: string; id: string }) {
   const [msg, setMsg] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [ask, setAsk] = useState<Ask | null>(null)   // the question window, when one is open
 
   useEffect(() => { api.getTeam(token, id).then(setTeam).catch(e => setError(e.message)) }, [token, id])
 
@@ -23,17 +25,26 @@ export default function TeamForm({ token, id }: { token: string; id: string }) {
     } catch (err) { setError((err as Error).message) } finally { setBusy(false) }
   }
 
-  async function remove(userId: string, who: string) {
-    if (!window.confirm(`Remove the login for ${who}? They will no longer be able to manage this shop.`)) return
+  async function doRemove(userId: string) {
     setError(''); setMsg(''); setBusy(true)
     try { setTeam(await api.removeTeamMember(token, id, userId)); setMsg('Login removed.') }
     catch (err) { setError((err as Error).message) } finally { setBusy(false) }
+  }
+
+  function remove(userId: string, who: string) {
+    setAsk({
+      title: 'Remove this login?',
+      message: `${who} will no longer be able to manage this shop.`,
+      confirmLabel: 'Remove login', danger: true,
+      onConfirm: () => { void doRemove(userId) },
+    })
   }
 
   if (!team && !error) return <p>Loading...</p>
   const used = team ? team.members.length : 0
   return (
     <div>
+      {ask && <ConfirmDialog ask={ask} onCancel={() => setAsk(null)} />}
       {error && <p className="error" role="alert">{error}</p>}
       {msg && <p className="ok" role="status">{msg}</p>}
       {team && (<>

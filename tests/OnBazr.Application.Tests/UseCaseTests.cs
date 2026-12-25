@@ -57,6 +57,70 @@ public class OtpAuthTests
     }
 }
 
+public class OtpSignUpTests
+{
+    private static readonly DateTimeOffset Now = new(2027, 1, 15, 10, 0, 0, TimeSpan.Zero);
+    private readonly FakeUsers users = new();
+    private readonly FakeOtps otps = new();
+    private readonly FakeEmail email = new();
+    private readonly FixedClock clock = new(Now);
+    private readonly FakeUow uow = new();
+
+    private RequestSignUpCodeHandler Request() => new(users, otps, new FixedCode("123456"), new PlainHasher(), email, clock, uow);
+    private VerifySignUpCodeHandler Verify() => new(users, otps, new PlainHasher(), new FakeTokens(), new SignUpLimiter(), clock, uow);
+
+    [Fact]
+    public async Task Right_code_creates_a_password_less_account_and_signs_in()
+    {
+        Assert.True((await Request().HandleAsync(new("Asha", "Asha@X.com"), default)).IsSuccess);
+        Assert.Single(email.Sent);
+
+        var r = await Verify().HandleAsync(new("Asha", "asha@x.com", email.Sent[0].Code), default);
+        Assert.True(r.IsSuccess);
+        var user = Assert.Single(users.Items);
+        Assert.Equal("asha@x.com", user.Email);
+        Assert.Null(user.PasswordHash);
+        Assert.Equal(UserRole.Owner, user.Role);
+    }
+
+    [Fact]
+    public async Task Wrong_code_creates_nothing()
+    {
+        await Request().HandleAsync(new("Asha", "asha@x.com"), default);
+        var r = await Verify().HandleAsync(new("Asha", "asha@x.com", "000000"), default);
+        Assert.Equal(ErrorKind.Unauthorized, r.Error!.Kind);
+        Assert.Empty(users.Items);
+    }
+
+    [Fact]
+    public async Task Existing_email_is_told_to_sign_in_and_no_code_is_sent()
+    {
+        users.Items.Add(User.Create("asha@x.com", "Asha", UserRole.Owner, Now));
+        var r = await Request().HandleAsync(new("Asha", "asha@x.com"), default);
+        Assert.Equal(ErrorKind.Conflict, r.Error!.Kind);
+        Assert.Empty(email.Sent);
+    }
+
+    [Fact]
+    public async Task Missing_name_is_refused()
+    {
+        var r = await Request().HandleAsync(new("  ", "asha@x.com"), default);
+        Assert.Equal(ErrorKind.Validation, r.Error!.Kind);
+        Assert.Empty(email.Sent);
+    }
+
+    [Fact]
+    public async Task A_code_that_cannot_be_emailed_gives_a_plain_error()
+    {
+        users.Items.Add(User.Create("a@b.com", "A", UserRole.Owner, Now));
+        email.FailCodes = true;
+        var r = await new RequestOtpHandler(users, otps, new FixedCode("123456"), new PlainHasher(), email, clock, uow)
+            .HandleAsync(new("a@b.com"), default);
+        Assert.False(r.IsSuccess);
+        Assert.Contains("could not send", r.Error!.Message);
+    }
+}
+
 public class RecordPaymentTests
 {
     private static readonly DateTimeOffset Now = new(2027, 1, 15, 10, 0, 0, TimeSpan.Zero);

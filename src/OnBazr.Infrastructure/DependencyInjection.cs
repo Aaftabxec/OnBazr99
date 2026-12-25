@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using OnBazr.Application.Abstractions;
@@ -29,7 +29,7 @@ public static class DependencyInjection
         s.AddScoped<IOtpRepository, OtpRepository>();
         s.AddScoped<ICategoryRepository, CategoryRepository>();
         var pathSites = string.Equals(config["Platform:SiteUrlMode"], "Path", StringComparison.OrdinalIgnoreCase);
-        s.AddScoped<IBusinessRepository>(sp => new BusinessRepository(sp.GetRequiredService<OnBazrDbContext>(), baseDomain, pathSites));
+        s.AddScoped<IBusinessRepository>(sp => new BusinessRepository(sp.GetRequiredService<OnBazrDbContext>(), baseDomain, pathSites, config["Platform:PublicUrl"]));
         s.Configure<SiteStorageOptions>(config.GetSection("Sites"));
         s.AddSingleton<LocalSiteStorage>();
         s.AddSingleton<ISiteStorage>(sp => sp.GetRequiredService<LocalSiteStorage>());
@@ -46,13 +46,18 @@ public static class DependencyInjection
         s.AddSingleton<LoginThrottle>();
         s.Configure<SmtpOptions>(config.GetSection("Email:Smtp"));
         s.Configure<PlatformOptions>(config.GetSection("Platform"));
-        if (!string.IsNullOrWhiteSpace(config["Email:Smtp:Host"])) s.AddSingleton<IEmailSender, SmtpEmailSender>();
+        // Real sending needs both a server and a password; with only the server filled in, mail stays in the safe fallback until the password is added.
+        if (!string.IsNullOrWhiteSpace(config["Email:Smtp:Host"]) && !string.IsNullOrWhiteSpace(config["Email:Smtp:Password"])) s.AddSingleton<IEmailSender, SmtpEmailSender>();
         else if (isDevelopment) s.AddSingleton<IEmailSender, LogEmailSender>();
         else s.AddSingleton<IEmailSender, NotConfiguredEmailSender>();
 
         s.AddSingleton<SignUpLimiter>();
         s.AddScoped<SignUpHandler>();
         s.AddScoped<LoginHandler>();
+        s.AddScoped<RequestOtpHandler>();
+        s.AddScoped<VerifyOtpHandler>();
+        s.AddScoped<RequestSignUpCodeHandler>();
+        s.AddScoped<VerifySignUpCodeHandler>();
         s.AddScoped<SetPasswordHandler>();
         // Online payment of the yearly fee. Razorpay when its keys are set. Without keys, only a Development run
         // gets a simulator; anywhere else online payment stays switched off.
@@ -60,6 +65,7 @@ public static class DependencyInjection
         var pay = config.GetSection("Payments").Get<PaymentOptions>() ?? new PaymentOptions();
         s.AddSingleton(new AnnualFee(pay.AnnualFeeRupees * 100, pay.GstPercent));
         s.AddScoped<IPaymentRepository, PaymentRepository>();
+        s.AddScoped<ICallLogRepository, CallLogRepository>();
         if (pay.Razorpay.IsSet) s.AddSingleton<IPaymentGateway>(sp => new RazorpayGateway(
             new HttpClient { Timeout = TimeSpan.FromSeconds(15) }, sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<PaymentOptions>>()));
         else if (isDevelopment) s.AddSingleton<IPaymentGateway, SimulatedPaymentGateway>();
@@ -89,11 +95,17 @@ public static class DependencyInjection
         s.AddScoped<SearchBusinessesHandler>();
         s.AddScoped<ListCategoriesHandler>();
         s.AddScoped<RecordPaymentHandler>();
+        s.AddScoped<SendPaymentWaitingReminderHandler>();
+        s.AddScoped<RemoveBusinessHandler>();
+        s.AddScoped<AddCallHandler>();
+        s.AddScoped<ListCallsHandler>();
+        s.AddScoped<SendNotificationHandler>();
         s.AddScoped<ListMyBusinessesHandler>();
         s.AddScoped<GetListingHandler>();
         s.AddScoped<ListStaffHandler>();
         s.AddScoped<AddStaffHandler>();
         s.AddScoped<UpdateStaffHandler>();
+        s.AddScoped<RemoveStaffHandler>();
         s.AddScoped<GetTeamHandler>();
         s.AddScoped<AddTeamMemberHandler>();
         s.AddScoped<RemoveTeamMemberHandler>();
@@ -101,7 +113,6 @@ public static class DependencyInjection
         s.AddSingleton<ListTemplatesHandler>();
         s.AddScoped<GetSiteHandler>();
         s.AddScoped<ApplyTemplateHandler>();
-        s.AddScoped<RefreshTemplateSitesHandler>();
         s.AddScoped<UploadSiteHandler>();
         s.AddScoped<ServeSiteHandler>();
         return s;

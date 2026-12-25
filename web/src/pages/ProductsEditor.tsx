@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Product } from '../api'
+import ConfirmDialog, { type Ask } from '../ConfirmDialog'
 import ProductPhoto from './ProductPhoto'
 
 export const MAX_PRODUCTS = 300
@@ -27,6 +28,7 @@ export default function ProductsEditor({ token, businessId, categorySlug, produc
   // Categories the owner created that have no product yet, so an empty category does not vanish.
   const [empty, setEmpty] = useState<string[]>([])
   const [newGroup, setNewGroup] = useState('')
+  const [ask, setAsk] = useState<Ask | null>(null)   // the question window, when one is open
   const [error, setError] = useState('')
 
   const used: string[] = []
@@ -65,24 +67,27 @@ export default function ProductsEditor({ token, businessId, categorySlug, produc
     setEmpty(empty.map(e => (key(e) === key(from) ? name : e)))
   }
 
-  function removeGroup(g: string) {
-    const n = products.filter(p => key(p.group) === key(g)).length
-    if (n > 0 && !window.confirm(`Remove the category "${g}"? Its ${n} product${n === 1 ? '' : 's'} will stay on your site without a category.`)) return
+  function doRemoveGroup(g: string) {
     onChange(products.map(p => (key(p.group) === key(g) ? { ...p, group: '' } : p)))
     setEmpty(empty.filter(e => key(e) !== key(g)))
+  }
+
+  function removeGroup(g: string) {
+    const n = products.filter(p => key(p.group) === key(g)).length
+    if (n === 0) { doRemoveGroup(g); return }   // an empty category needs no question
+    setAsk({
+      title: `Remove the category "${g}"?`,
+      message: `Its ${n} product${n === 1 ? '' : 's'} will stay on your site, without a category.`,
+      confirmLabel: 'Remove category', danger: true,
+      onConfirm: () => doRemoveGroup(g),
+    })
   }
 
   function card(p: Product, i: number) {
     return (
       <div key={i} className="cols prod">
         <label>Name<input required maxLength={120} value={p.name} onChange={e => update(i, { name: e.target.value })} /></label>
-        <label>Price (amount in ₹)
-          <input maxLength={40} inputMode="decimal" value={p.price ?? ''} placeholder="Type the amount, for example 250"
-            onChange={e => update(i, { price: e.target.value })}
-            // A bare number gets "₹" in front; wording such as "From ₹100" is left as typed.
-            onBlur={e => { const v = e.target.value.trim(); if (/^\d[\d,]*(\.\d{1,2})?$/.test(v)) update(i, { price: `₹${v}` }) }} />
-          {!(p.price ?? '').trim() && <span className="no-price">No price yet: visitors will not see an amount.</span>}
-        </label>
+        <label>Price<input maxLength={40} value={p.price ?? ''} onChange={e => update(i, { price: e.target.value })} placeholder="Rs 500" /></label>
         <label>Description<input maxLength={300} value={p.description ?? ''} onChange={e => update(i, { description: e.target.value })} /></label>
         <label>Category
           <select value={p.group ?? ''} onChange={e => update(i, { group: e.target.value })}>
@@ -100,6 +105,7 @@ export default function ProductsEditor({ token, businessId, categorySlug, produc
 
   return (
     <div className="products-editor">
+      {ask && <ConfirmDialog ask={ask} onCancel={() => setAsk(null)} />}
       <p className="muted">
         {products.length} product{products.length === 1 ? '' : 's'} (up to {MAX_PRODUCTS}). Group them in your own categories,
         for example {(SUGGESTIONS[categorySlug] ?? generic).slice(0, 3).join(', ')}. Visitors see one heading per category.

@@ -21,6 +21,7 @@ public class StaffTests
 
     private AddStaffHandler Add() => new(users, new FixedClock(Now), uow, email, new FakeHasher());
     private UpdateStaffHandler Update() => new(users, uow);
+    private RemoveStaffHandler Remove() => new(users, uow);
 
     [Fact]
     public async Task Admin_adds_a_manager_who_is_emailed()
@@ -112,5 +113,37 @@ public class StaffTests
         var r = await Update().HandleAsync(customer.Id, new("Shop", "Manager", true), admin, default);
         Assert.Equal(ErrorKind.NotFound, r.Error!.Kind);
     }
-}
 
+    [Fact]
+    public async Task Admin_removes_a_manager_who_keeps_an_ordinary_login_without_staff_access()
+    {
+        var manager = User.Create("mgr@onbazr.test", "Mgr", UserRole.Manager, Now);
+        users.Items.Add(manager);
+        var r = await Remove().HandleAsync(manager.Id, admin, default);
+        Assert.True(r.IsSuccess);
+        Assert.Equal(UserRole.Owner, manager.Role);
+        Assert.True(manager.IsActive);                    // the account itself is kept
+        Assert.DoesNotContain(r.Value!.Members, m => m.Id == manager.Id);
+        Assert.Single(r.Value.Members);
+    }
+
+    [Fact]
+    public async Task Admin_cannot_remove_themselves()
+    {
+        var r = await Remove().HandleAsync(adminUser.Id, admin, default);
+        Assert.Equal(ErrorKind.Validation, r.Error!.Kind);
+        Assert.Equal(UserRole.Admin, adminUser.Role);
+    }
+
+    [Fact]
+    public async Task Only_admins_can_remove_staff_and_only_staff_can_be_removed()
+    {
+        var manager = User.Create("mgr2@onbazr.test", "Mgr", UserRole.Manager, Now);
+        var customer = User.Create("cust@shop.test", "Cust", UserRole.Owner, Now);
+        users.Items.AddRange([manager, customer]);
+        var byManager = await Remove().HandleAsync(adminUser.Id, new CurrentUser(manager.Id, UserRole.Manager), default);
+        Assert.Equal(ErrorKind.Forbidden, byManager.Error!.Kind);
+        Assert.Equal(ErrorKind.NotFound, (await Remove().HandleAsync(customer.Id, admin, default)).Error!.Kind);
+        Assert.Equal(ErrorKind.NotFound, (await Remove().HandleAsync(Guid.NewGuid(), admin, default)).Error!.Kind);
+    }
+}

@@ -9,10 +9,21 @@ public static class Seeder
     private static readonly (string Slug, string Name)[] Categories =
     [
         ("perfume", "Perfume and fragrance"),
-        ("islamic-gifts", "Islamic and gifts"),
+        ("islamic-gifts", "Religious and gifts"),   // the slug keeps its old spelling so existing shops and links still work
         ("fashion", "Fashion and clothing"),
         ("food", "Food and restaurants"),
-        ("services", "Services")
+        ("services", "Services"),
+        ("mobiles", "Mobiles"),
+        ("electronics", "Electronics"),
+        ("beauty", "Beauty"),
+        ("home", "Home"),
+        ("appliances", "Appliances"),
+        ("toys", "Toys, baby and kids"),
+        ("auto", "Auto accessories"),
+        ("sports", "Sports and fitness"),
+        ("furniture", "Furniture"),
+        ("music", "Music"),
+        ("two-wheelers", "2 Wheelers")
     ];
 
     /// <summary>Idempotent: adds missing categories and, when an email is given, the first admin.</summary>
@@ -21,8 +32,11 @@ public static class Seeder
         string? adminPassword = null, OnBazr.Application.Abstractions.IPasswordHasher? hasher = null)
     {
         foreach (var (slug, name) in Categories)
-            if (!await db.Categories.AnyAsync(c => c.Slug == slug, ct))
-                db.Categories.Add(Category.Create(slug, name));
+        {
+            var existing = await db.Categories.FirstOrDefaultAsync(c => c.Slug == slug, ct);
+            if (existing is null) db.Categories.Add(Category.Create(slug, name));
+            else if (existing.Name != name) existing.Rename(name);   // keeps names in step when the list above changes
+        }
 
         if (!string.IsNullOrWhiteSpace(adminEmail) &&
             !await db.Users.AnyAsync(u => u.Email == User.NormalizeEmail(adminEmail), ct))

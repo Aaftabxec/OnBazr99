@@ -11,12 +11,24 @@ public interface IUnitOfWork { Task SaveChangesAsync(CancellationToken ct); }
 
 public interface IEmailSender
 {
+    /// <summary>False for the development sender that only writes to the log, so the screen can say nothing was delivered.</summary>
+    bool DeliversMail => true;
     Task SendOtpAsync(string email, string code, CancellationToken ct);
     Task SendStaffInviteAsync(string email, string name, string role, CancellationToken ct);
     Task SendTeamInviteAsync(string email, string name, string shopName, CancellationToken ct);
     Task SendNewOrderAsync(string email, string shopName, Guid businessId, OrderAlert order, CancellationToken ct);
     /// <param name="daysLeft">Whole days until the year ends. Zero or less means it has ended.</param>
     Task SendRenewalReminderAsync(string email, string shopName, Guid businessId, int daysLeft, DateTimeOffset paidUntil, CancellationToken ct);
+    /// <summary>Tells an owner their approved shop is waiting for the yearly payment before it goes live.</summary>
+    Task SendPaymentWaitingAsync(string email, string shopName, Guid businessId, CancellationToken ct);
+    /// <summary>A message OnBazr staff wrote to a shop's owner.</summary>
+    Task SendNoticeAsync(string email, string subject, string message, CancellationToken ct);
+}
+
+public interface ICallLogRepository
+{
+    Task AddAsync(CallLog call, CancellationToken ct);
+    Task<IReadOnlyList<CallLog>> ListForBusinessAsync(Guid businessId, CancellationToken ct);
 }
 
 /// <summary>What a shop is told when an order arrives.</summary>
@@ -125,4 +137,6 @@ public interface IBusinessRepository
     Task<PagedResult<BusinessSummary>> SearchAsync(BusinessSearchCriteria criteria, DateTimeOffset now, CancellationToken ct);
     /// <summary>Businesses that have been paid for at some point and are still marked active, for renewal reminders.</summary>
     Task<IReadOnlyList<Business>> ListActivePaidAsync(CancellationToken ct);
+    /// <summary>Deletes a business together with its orders, payment records and team logins.</summary>
+    Task RemoveAsync(Business business, CancellationToken ct);
 }

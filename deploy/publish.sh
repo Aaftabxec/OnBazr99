@@ -6,6 +6,8 @@ OUT=deploy/out
 rm -rf "$OUT" deploy/app.zip
 (cd web && npm ci && npm run build)
 dotnet publish src/OnBazr.Api -c Release -o "$OUT"
+# Local development settings hold a dev admin password; they must never ship.
+rm -f "$OUT"/appsettings.Development.json
 cp -r sites "$OUT/sites"
 mkdir -p "$OUT/wwwroot" && cp -r web/dist/* "$OUT/wwwroot/"
 # Python zip keeps forward slashes in entry names (Compress-Archive writes backslashes, which break on Linux).

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, type BizRequest, type Category } from '../api'
 
-const FEE = 'Annual fee: ₹5,000 + GST. '
+const FEE = 'Annual fee: Rs 5,000 + GST. '
 const when = (s: string) => new Date(s).toLocaleDateString()
 
 /** Owners follow their requests here. Staff review everyone's: approve, say how to pay, or reject with a reason. */
@@ -26,7 +26,7 @@ export default function Requests({ token, staff, liveIds, onChanged }:
     try {
       await (approve ? api.approveRequest(token, r.id, note) : api.rejectRequest(token, r.id, note))
       setMsg(approve
-        ? `${r.name} is approved. It goes live when you record its payment in the list of businesses.`
+        ? `${r.name} is approved. It goes live when you record its payment in the list below.`
         : `${r.name} was rejected.`)
       await load(); onChanged()
     } catch (e) { setError((e as Error).message) } finally { setBusy('') }

@@ -92,6 +92,20 @@ public static class SqliteUpgrades
         await db.Database.ExecuteSqlRawAsync(
             "CREATE INDEX IF NOT EXISTS \"IX_Orders_BusinessId\" ON \"Orders\" (\"BusinessId\")", ct);
 
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS "CallLogs" (
+                "Id" TEXT NOT NULL CONSTRAINT "PK_CallLogs" PRIMARY KEY,
+                "BusinessId" TEXT NOT NULL,
+                "CalledByUserId" TEXT NOT NULL,
+                "CalledBy" TEXT NOT NULL,
+                "CalledOn" INTEGER NOT NULL,
+                "Phone" TEXT NOT NULL,
+                "Remark" TEXT NOT NULL,
+                CONSTRAINT "FK_CallLogs_Businesses_BusinessId" FOREIGN KEY ("BusinessId") REFERENCES "Businesses" ("Id") ON DELETE CASCADE)
+            """, ct);
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE INDEX IF NOT EXISTS \"IX_CallLogs_BusinessId\" ON \"CallLogs\" (\"BusinessId\")", ct);
+
         // SQLite has no "ADD COLUMN IF NOT EXISTS", so check the table first.
         var hasPasswordColumn = await db.Database
             .SqlQueryRaw<int>("SELECT COUNT(*) AS \"Value\" FROM pragma_table_info('Users') WHERE name = 'PasswordHash'")

@@ -78,6 +78,12 @@ public sealed class NotConfiguredEmailSender(ILogger<NotConfiguredEmailSender> l
 
     public Task SendRenewalReminderAsync(string email, string shopName, Guid businessId, int daysLeft, DateTimeOffset paidUntil, CancellationToken ct)
         => throw new InvalidOperationException("Email delivery is not configured.");
+
+    public Task SendPaymentWaitingAsync(string email, string shopName, Guid businessId, CancellationToken ct)
+        => throw new InvalidOperationException("Email delivery is not configured.");
+
+    public Task SendNoticeAsync(string email, string subject, string message, CancellationToken ct)
+        => throw new InvalidOperationException("Email delivery is not configured.");
 }
 
 /// <summary>
@@ -104,6 +110,8 @@ public sealed class BackgroundOrderAlerts(IEmailSender email, ILogger<Background
 /// <summary>Development sender: writes the code to the log. Replace with a real provider before launch.</summary>
 public sealed class LogEmailSender(ILogger<LogEmailSender> log) : IEmailSender
 {
+    public bool DeliversMail => false;
+
     public Task SendOtpAsync(string email, string code, CancellationToken ct)
     {
         log.LogWarning("DEV EMAIL to {Email}: sign-in code {Code}", email, code);
@@ -133,6 +141,18 @@ public sealed class LogEmailSender(ILogger<LogEmailSender> log) : IEmailSender
         log.LogWarning("DEV EMAIL to {Email}: renewal reminder for {Shop}, {Days} days left", email, shopName, daysLeft);
         return Task.CompletedTask;
     }
+
+    public Task SendPaymentWaitingAsync(string email, string shopName, Guid businessId, CancellationToken ct)
+    {
+        log.LogWarning("DEV EMAIL to {Email}: {Shop} is waiting for payment to go live", email, shopName);
+        return Task.CompletedTask;
+    }
+
+    public Task SendNoticeAsync(string email, string subject, string message, CancellationToken ct)
+    {
+        log.LogWarning("DEV EMAIL to {Email}: staff message '{Subject}'", email, subject);
+        return Task.CompletedTask;
+    }
 }
 
 public sealed class PlatformOptions { public string PublicUrl { get; set; } = ""; }
@@ -144,6 +164,36 @@ public sealed class SmtpOptions
     public string User { get; set; } = "";
     public string Password { get; set; } = "";
     public string From { get; set; } = "";
+    /// <summary>The name people see in their inbox next to the address.</summary>
+    public string FromName { get; set; } = "OnBazr";
+    /// <summary>Where replies go (for example a support address). Empty means replies go to From.</summary>
+    public string ReplyTo { get; set; } = "";
+}
+
+/// <summary>Turns the plain-text emails into a clean, branded HTML message. The plain text is still sent alongside it.</summary>
+internal static class EmailLayout
+{
+    private static readonly System.Text.RegularExpressions.Regex Link = new(@"https?://[^\s<>""]+", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    public static string Html(string subject, string plainBody)
+    {
+        static string Enc(string s) => System.Net.WebUtility.HtmlEncode(s);
+        var paragraphs = plainBody.Replace("\r\n", "\n").Split("\n\n", StringSplitOptions.RemoveEmptyEntries)
+            .Select(p =>
+            {
+                var html = Link.Replace(Enc(p.Trim()), m => $"<a href=\"{m.Value}\" style=\"color:#0b6b5c;\">{m.Value}</a>");
+                return $"<p style=\"margin:0 0 16px;line-height:1.55;\">{html.Replace("\n", "<br>")}</p>";
+            });
+        return
+            "<!doctype html><html><body style=\"margin:0;padding:0;background:#f7f6f2;\">" +
+            "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#f7f6f2;padding:24px 12px;\"><tr><td align=\"center\">" +
+            "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:560px;background:#ffffff;border:1px solid #e3e5df;border-radius:12px;overflow:hidden;font-family:Segoe UI,Roboto,Arial,sans-serif;color:#14201d;font-size:15px;\">" +
+            "<tr><td style=\"background:#0b6b5c;padding:18px 24px;color:#ffffff;font-size:20px;font-weight:700;\">OnBazr</td></tr>" +
+            $"<tr><td style=\"padding:24px 24px 8px;\"><h1 style=\"margin:0 0 16px;font-size:18px;line-height:1.3;\">{Enc(subject)}</h1>{string.Concat(paragraphs)}</td></tr>" +
+            "<tr><td style=\"padding:16px 24px 22px;border-top:1px solid #e3e5df;color:#586663;font-size:12px;line-height:1.5;\">" +
+            "OnBazr &middot; Local businesses of Belagavi.<br>This is an automatic message from OnBazr. If you did not expect it, you can ignore it.</td></tr>" +
+            "</table></td></tr></table></body></html>";
+    }
 }
 
 /// <summary>Sends the sign-in code over SMTP (for example Gmail with an app password). The code is never logged.</summary>
@@ -183,7 +233,7 @@ public sealed class SmtpEmailSender(
         // Headers cannot hold line breaks, and the shop name is typed by a person.
         static string OneLine(string s, int max) => new string(s.Where(c => !char.IsControl(c)).ToArray()) is var t && t.Length > max ? t[..max] : t;
         var safeShop = OneLine(shopName, 80);
-        var total = order.TotalPaise is { } p ? $"\nTotal about ₹{p / 100m:N0} (the shop confirms the final price)" : "";
+        var total = order.TotalPaise is { } p ? $"\nTotal about Rs {p / 100m:N0} (the shop confirms the final price)" : "";
         var where = string.IsNullOrWhiteSpace(url) ? "your OnBazr dashboard" : $"{url}/manage/{businessId}";
         var body =
             $"You have a new order on your OnBazr website ({safeShop}).\n\n" +
@@ -220,22 +270,46 @@ public sealed class SmtpEmailSender(
             "If you have already renewed, you can ignore this email.", ct);
     }
 
+    public Task SendPaymentWaitingAsync(string email, string shopName, Guid businessId, CancellationToken ct)
+    {
+        var url = platform.Value.PublicUrl.TrimEnd('/');
+        var safeShop = new string(shopName.Where(c => !char.IsControl(c)).ToArray());
+        if (safeShop.Length > 80) safeShop = safeShop[..80];
+        var where = string.IsNullOrWhiteSpace(url) ? "your OnBazr dashboard" : $"{url}/admin";
+        return SendAsync(email, $"{safeShop}: waiting for your payment to go live on OnBazr",
+            $"Hello,\n\nYour request to list {safeShop} on OnBazr has been approved. It is now waiting for your payment to go live.\n\n" +
+            "The yearly fee is Rs 5,000 plus 18% GST (Rs 5,900 in all). Once it is paid, your website and listing go live on OnBazr for one year.\n\n" +
+            $"To pay: sign in at {where} and press the Pay button next to your shop, or pay the OnBazr team directly.\n\n" +
+            "If you have already paid, you can ignore this email.", ct);
+    }
+
+    public Task SendNoticeAsync(string email, string subject, string message, CancellationToken ct) =>
+        SendAsync(email, subject, message, ct);
+
     private async Task SendAsync(string email, string subject, string body, CancellationToken ct)
     {
         var o = options.Value;
-        using var client = new System.Net.Mail.SmtpClient(o.Host, o.Port)
+        var fromName = string.IsNullOrWhiteSpace(o.FromName) ? "OnBazr" : new string(o.FromName.Where(c => !char.IsControl(c)).ToArray());
+
+        // MailKit speaks SMTP correctly with Gmail and others (the older built-in client was closing the connection).
+        var message = new MimeKit.MimeMessage();
+        message.From.Add(new MimeKit.MailboxAddress(fromName, string.IsNullOrWhiteSpace(o.From) ? o.User : o.From));
+        message.To.Add(MimeKit.MailboxAddress.Parse(email));
+        if (!string.IsNullOrWhiteSpace(o.ReplyTo) && MimeKit.MailboxAddress.TryParse(o.ReplyTo.Trim(), out var reply))
+            message.ReplyTo.Add(reply);
+        message.Subject = new string(subject.Where(c => !char.IsControl(c)).ToArray());
+        message.Body = new MimeKit.BodyBuilder { TextBody = body, HtmlBody = EmailLayout.Html(subject, body) }.ToMessageBody();
+
+        using var client = new MailKit.Net.Smtp.SmtpClient { Timeout = 30_000 };
+        try
         {
-            EnableSsl = true,
-            Credentials = new System.Net.NetworkCredential(o.User, o.Password),
-        };
-        using var message = new System.Net.Mail.MailMessage(
-            new System.Net.Mail.MailAddress(string.IsNullOrWhiteSpace(o.From) ? o.User : o.From, "OnBazr"),
-            new System.Net.Mail.MailAddress(email))
-        {
-            Subject = subject,
-            Body = body,
-        };
-        try { await client.SendMailAsync(message, ct); }
+            // 587 starts plain and upgrades with STARTTLS; 465 is encrypted from the first byte.
+            await client.ConnectAsync(o.Host, o.Port,
+                o.Port == 465 ? MailKit.Security.SecureSocketOptions.SslOnConnect : MailKit.Security.SecureSocketOptions.StartTls, ct);
+            await client.AuthenticateAsync(o.User, o.Password, ct);
+            await client.SendAsync(message, ct);
+            await client.DisconnectAsync(true, ct);
+        }
         catch (Exception ex)
         {
             log.LogError(ex, "Sending an email failed.");

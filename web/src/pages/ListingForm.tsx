@@ -52,8 +52,8 @@ export default function ListingForm({ token, id }: { token: string; id: string }
         <div className="cols">
           <label>Area<input required maxLength={120} value={area} onChange={e => setArea(e.target.value)} /></label>
           <label>Tagline<input maxLength={200} value={tagline} onChange={e => setTagline(e.target.value)} /></label>
-          <label>Lowest price (₹)<input type="number" min={0} value={priceFrom} onChange={e => setPriceFrom(e.target.value)} /></label>
-          <label>Highest price (₹)<input type="number" min={0} value={priceTo} onChange={e => setPriceTo(e.target.value)} /></label>
+          <label>Lowest price (Rs)<input type="number" min={0} value={priceFrom} onChange={e => setPriceFrom(e.target.value)} /></label>
+          <label>Highest price (Rs)<input type="number" min={0} value={priceTo} onChange={e => setPriceTo(e.target.value)} /></label>
         </div>
         <fieldset>
           <legend>Payment options you accept</legend>

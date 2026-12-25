@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using OnBazr.Application.Abstractions;
 using OnBazr.Application.Sites;
@@ -22,6 +22,10 @@ public static class SiteSeeder
     {
         if (string.IsNullOrWhiteSpace(seedRoot) || !Directory.Exists(seedRoot)) return;
 
+        // Sample shops are created only in a brand-new database. Afterwards an admin may remove one for good,
+        // so a missing sample shop is not created again at the next start.
+        var freshDatabase = !await db.Businesses.AnyAsync(ct);
+
         foreach (var dir in Directory.EnumerateDirectories(seedRoot))
         {
             var listingPath = Path.Combine(dir, "listing.json");
@@ -36,6 +40,7 @@ public static class SiteSeeder
 
             var now = clock.UtcNow;
             var business = await db.Businesses.FirstOrDefaultAsync(b => b.Subdomain == subdomain, ct);
+            if (business is null && !freshDatabase) continue;
             if (business is null)
             {
                 business = Business.Register(listing.Name, subdomain, category.Id, listing.Area, listing.Tagline,

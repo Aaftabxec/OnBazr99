@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using OnBazr.Application.Abstractions;
 using OnBazr.Application.Businesses;
 using OnBazr.Application.Common;
@@ -69,6 +69,16 @@ public sealed class PaymentRepository(OnBazrDbContext db) : IPaymentRepository
             .OrderByDescending(p => p.PaidAt).ToList();
 }
 
+public sealed class CallLogRepository(OnBazrDbContext db) : ICallLogRepository
+{
+    public async Task AddAsync(CallLog call, CancellationToken ct) => await db.CallLogs.AddAsync(call, ct);
+
+    public async Task<IReadOnlyList<CallLog>> ListForBusinessAsync(Guid businessId, CancellationToken ct) =>
+        // Sorted here because SQLite cannot order by DateTimeOffset.
+        (await db.CallLogs.AsNoTracking().Where(c => c.BusinessId == businessId).ToListAsync(ct))
+            .OrderByDescending(c => c.CalledOn).ToList();
+}
+
 public sealed class OtpRepository(OnBazrDbContext db) : IOtpRepository
 {
     public async Task AddAsync(EmailOtp otp, CancellationToken ct) => await db.EmailOtps.AddAsync(otp, ct);
@@ -91,7 +101,7 @@ public sealed class CategoryRepository(OnBazrDbContext db) : ICategoryRepository
         db.Categories.FirstOrDefaultAsync(c => c.Id == id, ct);
 }
 
-public sealed class BusinessRepository(OnBazrDbContext db, string baseDomain, bool pathSites) : IBusinessRepository
+public sealed class BusinessRepository(OnBazrDbContext db, string baseDomain, bool pathSites, string? pathBaseUrl = null) : IBusinessRepository
 {
     public async Task AddAsync(Business business, CancellationToken ct) => await db.Businesses.AddAsync(business, ct);
 
@@ -110,6 +120,14 @@ public sealed class BusinessRepository(OnBazrDbContext db, string baseDomain, bo
             .Where(b => b.HostingMode == HostingMode.Hosted && b.Status == BusinessStatus.Active && b.PaidUntil > now &&
                         ((sub != null && b.Subdomain == sub) || (dom != null && b.CustomDomain == dom)))
             .Select(b => b.Subdomain).FirstOrDefaultAsync(ct);
+    }
+
+    public async Task RemoveAsync(Business business, CancellationToken ct)
+    {
+        // Payments and orders are kept by foreign keys, so they go first. Team logins go with the business.
+        db.Orders.RemoveRange(await db.Orders.Where(o => o.BusinessId == business.Id).ToListAsync(ct));
+        db.Payments.RemoveRange(await db.Payments.Where(p => p.BusinessId == business.Id).ToListAsync(ct));
+        db.Businesses.Remove(business);
     }
 
     public async Task<IReadOnlyList<Business>> ListActivePaidAsync(CancellationToken ct) =>
@@ -134,8 +152,15 @@ public sealed class BusinessRepository(OnBazrDbContext db, string baseDomain, bo
             b.Id, b.Name, b.Subdomain, b.Status, b.PaidUntil, b.SiteSource, b.TemplateId, b.HostingMode,
             CategorySlug = db.Categories.Where(c => c.Id == b.CategoryId).Select(c => c.Slug).First()
         }).ToListAsync(ct);
+        // The real payment date comes from the payment records (dates are compared in memory because SQLite stores them as numbers).
+        var ids = rows.Select(r => r.Id).ToList();
+        var paidDates = (await db.Payments.AsNoTracking()
+                .Where(p => ids.Contains(p.BusinessId) && p.PaidAt != null)
+                .Select(p => new { p.BusinessId, p.PaidAt }).ToListAsync(ct))
+            .GroupBy(p => p.BusinessId).ToDictionary(g => g.Key, g => g.Max(p => p.PaidAt));
         return rows.Select(r => new ManagedBusiness(r.Id, r.Name, r.Subdomain, r.Status.ToString(), r.PaidUntil,
-            r.SiteSource.ToString(), r.TemplateId, r.HostingMode.ToString(), r.CategorySlug)).ToList();
+            r.SiteSource.ToString(), r.TemplateId, r.HostingMode.ToString(), r.CategorySlug,
+            paidDates.TryGetValue(r.Id, out var paidOn) ? paidOn : null)).ToList();
     }
 
     public async Task<PagedResult<BusinessSummary>> SearchAsync(
@@ -183,9 +208,7 @@ public sealed class BusinessRepository(OnBazrDbContext db, string baseDomain, bo
             r.PriceFrom, r.PriceTo,
             r.HostingMode == HostingMode.ListingOnly ? r.ExternalUrl
                 : r.CustomDomain is not null ? $"https://{r.CustomDomain}"
-                // On a developer PC there is no HTTPS or wildcard DNS, so stay on the address the page was opened from.
-                : baseDomain.Equals("localhost", StringComparison.OrdinalIgnoreCase) ? $"/sites/{r.Subdomain}/"
-                : pathSites ? $"https://{baseDomain}/sites/{r.Subdomain}/"
+                : pathSites ? $"{(string.IsNullOrWhiteSpace(pathBaseUrl) ? $"https://{baseDomain}" : pathBaseUrl.TrimEnd('/'))}/sites/{r.Subdomain}/"
                 : $"https://{r.Subdomain}.{baseDomain}")).ToList();
 
         return new PagedResult<BusinessSummary>(items, total, c.Page, c.PageSize);

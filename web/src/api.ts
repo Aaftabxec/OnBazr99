@@ -1,4 +1,4 @@
-const BASE = import.meta.env.VITE_API_URL ?? ''
+﻿const BASE = import.meta.env.VITE_API_URL ?? ''
 
 export type Category = { id: string; slug: string; name: string }
 export type Business = {
@@ -13,7 +13,7 @@ export type ShopOrder = {
 export type PaymentSummary = {
   id: string; invoiceNumber: string; paidAt: string; basePaise: number; gstPercent: number; gstPaise: number; totalPaise: number; method: string
 }
-export type PaymentQuote = { enabled: boolean; basePaise: number; gstPaise: number; totalPaise: number; currency: string; renewFrom: string | null }
+export type PaymentQuote = { enabled: boolean; basePaise: number; gstPaise: number; totalPaise: number; currency: string }
 export type OnlineOrder = { orderId: string; keyId: string; amountPaise: number; currency: string; businessName: string; provider: string }
 export type Template ={ id: string; categorySlug: string; name: string; layout: string; accent: string; background: string; surface: string; ink: string; accentInk: string; serif: boolean }
 export type Product = { name: string; price?: string; description?: string; imageUrl?: string; group?: string }
@@ -23,7 +23,7 @@ export type SiteContent = {
 }
 export type SiteInfo = { source: string; templateId: string | null; content: SiteContent | null; updatedAt: string | null }
 export type Managed = {
-  id: string; name: string; subdomain: string; status: string; paidUntil: string | null; siteSource: string
+  id: string; name: string; subdomain: string; status: string; paidUntil: string | null; paidOn?: string | null; siteSource: string
   templateId: string | null; hostingMode: string; categorySlug: string
 }
 export type BizRequest = {
@@ -47,6 +47,7 @@ export type Staff = { id: string; email: string; displayName: string; role: 'Adm
 export type StaffList = { members: Staff[]; notice?: string | null }
 export type Paged<T> = { items: T[]; total: number; page: number; pageSize: number }
 export type Deal = { title: string; text: string; imageUrl: string; buttonText: string; link: string }
+export type CallEntry = { id: string; calledBy: string; calledOn: string; phone: string; remark: string }
 export type Session = { token: string; email: string; role: 'Owner' | 'Manager' | 'Admin' }
 
 export class ApiError extends Error {
@@ -91,10 +92,16 @@ export const api = {
     call<{ token: string; email: string; role: Session['role'] }>('POST', '/api/auth/login', { email, password }),
   signUp: (name: string, email: string, password: string) =>
     call<{ token: string; email: string; role: Session['role'] }>('POST', '/api/auth/signup', { name, email, password }),
+  requestCode: (email: string) => call<{ sent: boolean }>('POST', '/api/auth/code/request', { email }),
+  verifyCode: (email: string, code: string) =>
+    call<{ token: string; email: string; role: Session['role'] }>('POST', '/api/auth/code/verify', { email, code }),
+  requestSignUpCode: (name: string, email: string) =>
+    call<{ sent: boolean }>('POST', '/api/auth/signup-code/request', { name, email }),
+  verifySignUpCode: (name: string, email: string, code: string) =>
+    call<{ token: string; email: string; role: Session['role'] }>('POST', '/api/auth/signup-code/verify', { name, email, code }),
   setPassword: (token: string, email: string, password: string) =>
     call<{ saved: boolean }>('PUT', '/api/users/password', { email, password }, token),
   templates: (category?: string) => call<Template[]>('GET', '/api/templates' + (category ? `?category=${category}` : '')),
-  refreshSites: (token: string) => call<{ updated: number; skipped: string[] }>('POST', '/api/admin/refresh-sites', undefined, token),
   myBusinesses: (token: string) => call<Managed[]>('GET', '/api/my/businesses', undefined, token),
   getSite: (token: string, id: string) => call<SiteInfo>('GET', `/api/businesses/${id}/site`, undefined, token),
   applyTemplate: (token: string, id: string, templateId: string, content: SiteContent) =>
@@ -127,6 +134,7 @@ export const api = {
     call<StaffList>('POST', '/api/staff', { email, name, role, password: password || null }, token),
   updateStaff: (token: string, id: string, body: { name: string; role: string; isActive: boolean }) =>
     call<StaffList>('PUT', `/api/staff/${id}`, body, token),
+  removeStaff: (token: string, id: string) => call<StaffList>('DELETE', `/api/staff/${id}`, undefined, token),
   requests: (token: string) => call<BizRequest[]>('GET', '/api/business-requests', undefined, token),
   submitRequest: (token: string, body: NewRequest) => call<BizRequest>('POST', '/api/business-requests', body, token),
   approveRequest: (token: string, id: string, note: string) =>
@@ -150,6 +158,14 @@ export const api = {
     call<OnlineOrder>('POST', `/api/businesses/${id}/payments/online`, undefined, token),
   confirmOnlinePayment: (token: string, id: string, orderId: string) =>
     call<{ paidUntil: string }>('POST', `/api/businesses/${id}/payments/online/confirm`, { orderId }, token),
+  calls: (token: string, id: string) => call<CallEntry[]>('GET', `/api/businesses/${id}/calls`, undefined, token),
+  addCall: (token: string, id: string, phone: string, remark: string) =>
+    call<CallEntry>('POST', `/api/businesses/${id}/calls`, { phone, remark }, token),
+  sendNotification: (token: string, id: string, subject: string, message: string) =>
+    call<{ sentTo: string; delivered: boolean }>('POST', `/api/businesses/${id}/notification`, { subject, message }, token),
+  removeBusiness: (token: string, id: string) => call<void>('DELETE', `/api/businesses/${id}`, undefined, token),
   recordPayment: (token: string, id: string) =>
     call<{ paidUntil: string }>('POST', `/api/businesses/${id}/payments`, undefined, token),
+  sendPaymentReminder: (token: string, id: string) =>
+    call<{ sentTo: string; ownerName: string; delivered: boolean }>('POST', `/api/businesses/${id}/payment-reminder`, undefined, token),
 }

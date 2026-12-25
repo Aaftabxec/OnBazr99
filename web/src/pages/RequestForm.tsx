@@ -30,7 +30,7 @@ export default function RequestForm() {
         area: form.area, tagline: form.tagline, hostingMode: Number(form.hostingMode),
         externalUrl: listing ? form.externalUrl : null, message: form.message,
       })
-      nav('/admin')
+      nav('/admin?view=manage')   // shows the new request under Manage business
     } catch (err) { setError((err as Error).message) } finally { setBusy(false) }
   }
 

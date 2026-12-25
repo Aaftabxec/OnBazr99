@@ -79,6 +79,27 @@ public sealed class AddStaffHandler(IUserRepository users, IClock clock, IUnitOf
     }
 }
 
+/// <summary>
+/// Takes someone off the staff list. Their login stays as an ordinary account, because it may own a shop or appear on
+/// payment records, but it loses access to every shop at once (the sign-in check compares the role on every request).
+/// </summary>
+public sealed class RemoveStaffHandler(IUserRepository users, IUnitOfWork uow)
+{
+    public async Task<Result<StaffList>> HandleAsync(Guid userId, CurrentUser caller, CancellationToken ct)
+    {
+        if (caller.Role != UserRole.Admin) return Result<StaffList>.Fail(ErrorKind.Forbidden, StaffRules.Forbidden);
+        var user = await users.GetByIdAsync(userId, ct);
+        if (user is null || !user.IsStaff) return Result<StaffList>.Fail(ErrorKind.NotFound, "Staff member not found.");
+        // Nobody removes themselves, so an admin always remains.
+        if (user.Id == caller.Id)
+            return Result<StaffList>.Fail(ErrorKind.Validation, "You cannot remove yourself. Ask another admin.");
+
+        user.ChangeRole(UserRole.Owner);
+        await uow.SaveChangesAsync(ct);
+        return Result<StaffList>.Ok(await StaffRules.ListAsync(users, null, ct));
+    }
+}
+
 public sealed class UpdateStaffHandler(IUserRepository users, IUnitOfWork uow)
 {
     public async Task<Result<StaffList>> HandleAsync(Guid userId, UpdateStaffCommand cmd, CurrentUser caller, CancellationToken ct)

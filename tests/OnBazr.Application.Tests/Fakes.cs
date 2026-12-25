@@ -1,4 +1,4 @@
-using OnBazr.Application.Abstractions;
+﻿using OnBazr.Application.Abstractions;
 using OnBazr.Application.Businesses;
 using OnBazr.Application.Common;
 using OnBazr.Domain.Businesses;
@@ -13,7 +13,13 @@ public sealed class FakeEmail : IEmailSender
     public List<(string Email, string Code)> Sent = [];
     public List<(string Email, string Name, string Shop)> Invites = [];
     public bool FailInvites;
-    public Task SendOtpAsync(string email, string code, CancellationToken ct) { Sent.Add((email, code)); return Task.CompletedTask; }
+    public bool FailCodes;
+    public Task SendOtpAsync(string email, string code, CancellationToken ct)
+    {
+        if (FailCodes) throw new InvalidOperationException("smtp down");
+        Sent.Add((email, code));
+        return Task.CompletedTask;
+    }
     public List<(string Email, string Role)> StaffInvites = [];
     public Task SendStaffInviteAsync(string email, string name, string role, CancellationToken ct)
     {
@@ -27,6 +33,12 @@ public sealed class FakeEmail : IEmailSender
         Invites.Add((email, name, shopName));
         return Task.CompletedTask;
     }
+    public List<(string Email, string Subject, string Message)> Notices = [];
+    public Task SendNoticeAsync(string email, string subject, string message, CancellationToken ct)
+    {
+        Notices.Add((email, subject, message));
+        return Task.CompletedTask;
+    }
     public Task SendNewOrderAsync(string email, string shopName, Guid businessId, OrderAlert order, CancellationToken ct) => Task.CompletedTask;
     public List<(string Email, string Shop, int DaysLeft)> Reminders = [];
     public bool FailReminders;
@@ -34,6 +46,14 @@ public sealed class FakeEmail : IEmailSender
     {
         if (FailReminders) throw new InvalidOperationException("smtp down");
         Reminders.Add((email, shopName, daysLeft));
+        return Task.CompletedTask;
+    }
+    public List<(string Email, string Shop)> PaymentNudges = [];
+    public bool FailNudges;
+    public Task SendPaymentWaitingAsync(string email, string shopName, Guid businessId, CancellationToken ct)
+    {
+        if (FailNudges) throw new InvalidOperationException("smtp down");
+        PaymentNudges.Add((email, shopName));
         return Task.CompletedTask;
     }
 }
@@ -85,13 +105,13 @@ public sealed class FakeBusinesses : IBusinessRepository
     public Task<string?> ResolveLiveSubdomainAsync(string? subdomain, string? customDomain, DateTimeOffset now, CancellationToken ct) =>
         Task.FromResult(Items.Where(b => b.HostingMode == HostingMode.Hosted && b.IsLive(now) && (b.Subdomain == subdomain || (customDomain != null && b.CustomDomain == customDomain))).Select(b => b.Subdomain).FirstOrDefault());
     public Task<Business?> GetBySubdomainAsync(string s, CancellationToken ct) => Task.FromResult(Items.FirstOrDefault(b => b.Subdomain == s));
-    public List<ManagedBusiness> Listed = [];
     public Task<IReadOnlyList<ManagedBusiness>> ListForUserAsync(Guid userId, bool isStaff, CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<ManagedBusiness>>(Listed);
+        Task.FromResult<IReadOnlyList<ManagedBusiness>>([]);
     public Task<IReadOnlyList<LiveSite>> ListLiveHostedAsync(DateTimeOffset now, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<LiveSite>>(Items.Where(b => b.HostingMode == HostingMode.Hosted && b.IsLive(now)).Select(b => new LiveSite(b.Subdomain, b.SiteUpdatedAt)).ToList());
     public Task<PagedResult<BusinessSummary>> SearchAsync(BusinessSearchCriteria c, DateTimeOffset now, CancellationToken ct) =>
         Task.FromResult(new PagedResult<BusinessSummary>([], 0, c.Page, c.PageSize));
+    public Task RemoveAsync(Business business, CancellationToken ct) { Items.Remove(business); return Task.CompletedTask; }
     public Task<IReadOnlyList<Business>> ListActivePaidAsync(CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<Business>>(Items.Where(b => b.Status == BusinessStatus.Active && b.PaidUntil != null).ToList());
 }

@@ -46,14 +46,6 @@ Not done: permanent database and backups, domain, custom-domain HTTPS certificat
 GST and invoices, serving uploaded sites from a separate registrable domain,
 Google and Bing submission, Website Builder, e-commerce, delivery.
 
-## Sign-in email (SMTP)
-
-Without `Email:Smtp:Host`, Development only writes the sign-in code to the API log and Production refuses to send.
-To send real email, set these (user-secrets locally, app settings or Key Vault in Azure; never commit them):
-`Email:Smtp:Host` (`smtp.gmail.com`), `Email:Smtp:Port` (`587`), `Email:Smtp:User` (the Gmail address),
-`Email:Smtp:Password` (a Gmail app password; needs 2-step verification), optional `Email:Smtp:From`.
-A code is only sent to an email that already exists as a user; unknown emails get no message by design.
-
 ## Staff users
 
 Admins add, change and switch off staff (Admin and Manager) from Dashboard, then Manage staff. A change takes effect at once,

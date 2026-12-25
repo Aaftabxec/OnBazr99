@@ -65,7 +65,7 @@ try{cart=JSON.parse(localStorage.getItem(KEY)||"[]");if(!Array.isArray(cart))car
 function $(id){return document.getElementById(id)}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(cart))}catch(e){}}
 function paise(t){if(!t)return null;var m=String(t).match(/\d[\d,]*(?:\.\d{1,2})?/g);if(!m||m.length!==1)return null;var n=parseFloat(m[0].replace(/,/g,""));return n>0?Math.round(n*100):null}
-function rs(p){return "₹"+(p/100).toLocaleString("en-IN",{maximumFractionDigits:2})}
+function rs(p){return "Rs "+(p/100).toLocaleString("en-IN",{maximumFractionDigits:2})}
 function render(){
  var n=0,total=0,known=true,ul=$("cart-items");ul.textContent="";
  cart.forEach(function(it,i){

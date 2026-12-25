@@ -1,4 +1,4 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using System.Text;
 using OnBazr.Application.Common;
 using OnBazr.Application.Sites;
@@ -30,31 +30,6 @@ public class TemplateTests
             Assert.Contains("<h1>Lakhani Perfumes</h1>", html);
             Assert.Contains("name=\"description\"", html);
             Assert.Contains("application/ld+json", html);
-        }
-    }
-
-    [Fact]
-    public void Every_template_has_a_structured_header_and_footer_with_matching_links()
-    {
-        var full = new SiteContent("Shop", "Tag", "About text", "+91 98765 43210", "919876543210", "a@b.com", "Camp", "10 to 9",
-            "https://instagram.com/shop", null, [new ProductItem("Oud", null, null, null)]);
-        var bare = new SiteContent("Shop", null, null, null, null, null, null, null, null, null, null);
-        static string Page(Theme t, SiteContent c) => Encoding.UTF8.GetString(TemplateRenderer.Render(t, c).Single(f => f.Path == "index.html").Content);
-        const string links = "<a href=\"#home\">Home</a><a href=\"#about\">About</a><a href=\"#products\">Products</a><a href=\"#contact\">Contact</a></nav>";
-
-        foreach (var t in TemplateCatalog.All)
-        {
-            var html = Page(t, full);
-            Assert.Equal(3, html.Split(links).Length); // once in the header, once in the footer
-            Assert.Contains("<footer class=\"site-footer\">", html);
-            Assert.Contains("Follow us", html);
-
-            // Nothing is linked or headed that the owner did not fill in.
-            var empty = Page(t, bare);
-            Assert.DoesNotContain("#about", empty);
-            Assert.DoesNotContain("#products", empty);
-            Assert.DoesNotContain("Follow us", empty);
-            Assert.DoesNotContain("<h2>Contact</h2>", empty);
         }
     }
 
@@ -241,6 +216,7 @@ public class SiteHandlerTests
     {
         public Dictionary<string, IReadOnlyList<SiteFile>> Sites = [];
         public Task ReplaceAsync(string s, IReadOnlyList<SiteFile> f, CancellationToken ct) { Sites[s] = f; return Task.CompletedTask; }
+        public Task DeleteAllAsync(string s, CancellationToken ct) { Sites.Remove(s); return Task.CompletedTask; }
         public Task<StoredFile?> OpenAsync(string s, string p, CancellationToken ct)
         {
             var f = Sites.GetValueOrDefault(s)?.FirstOrDefault(x => x.Path == p);
@@ -351,25 +327,6 @@ public class SiteHandlerTests
         Assert.Equal(ErrorKind.Forbidden, other.Error!.Kind);
         var staff = await h.HandleAsync(shop.Id, "perfume-1", Content(), new(Guid.NewGuid(), UserRole.Manager), default);
         Assert.True(staff.IsSuccess);
-    }
-
-    [Fact]
-    public async Task Admin_can_republish_existing_template_sites_without_changing_them()
-    {
-        var apply = new ApplyTemplateHandler(repo, storage, images, new FixedClock(Now), new FakeUow());
-        await apply.HandleAsync(shop.Id, "perfume-1", Content(), new(ownerId, UserRole.Owner), default);
-        var saved = shop.SiteContentJson;
-        repo.Listed = [new(shop.Id, shop.Name, shop.Subdomain, "Active", null, "Template", "perfume-1", "Hosted", "perfume")];
-        storage.Sites.Clear();
-        var refresh = new RefreshTemplateSitesHandler(repo, storage, images);
-
-        Assert.Equal(ErrorKind.Forbidden, (await refresh.HandleAsync(new(Guid.NewGuid(), UserRole.Manager), default)).Error!.Kind);
-        Assert.Empty(storage.Sites);
-
-        var r = await refresh.HandleAsync(new(Guid.NewGuid(), UserRole.Admin), default);
-        Assert.Equal(1, r.Value!.Updated);
-        Assert.Contains(storage.Sites["shop1"], f => f.Path == "index.html");
-        Assert.Equal(saved, shop.SiteContentJson);
     }
 
     [Fact]

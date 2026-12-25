@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
@@ -179,6 +179,18 @@ api.MapPost("/auth/login", async ([FromBody] LoginCommand cmd, LoginHandler h, C
 api.MapPost("/auth/signup", async ([FromBody] SignUpCommand cmd, SignUpHandler h, CancellationToken ct) =>
     ToHttp(await h.HandleAsync(cmd, ct), t => Results.Ok(t)));
 
+api.MapPost("/auth/code/request", async ([FromBody] RequestOtpCommand cmd, RequestOtpHandler h, CancellationToken ct) =>
+    ToHttp(await h.HandleAsync(cmd, ct), _ => Results.Ok(new { sent = true })));
+
+api.MapPost("/auth/code/verify", async ([FromBody] VerifyOtpCommand cmd, VerifyOtpHandler h, CancellationToken ct) =>
+    ToHttp(await h.HandleAsync(cmd, ct), t => Results.Ok(t)));
+
+api.MapPost("/auth/signup-code/request", async ([FromBody] RequestSignUpCodeCommand cmd, RequestSignUpCodeHandler h, CancellationToken ct) =>
+    ToHttp(await h.HandleAsync(cmd, ct), _ => Results.Ok(new { sent = true })));
+
+api.MapPost("/auth/signup-code/verify", async ([FromBody] VerifySignUpCodeCommand cmd, VerifySignUpCodeHandler h, CancellationToken ct) =>
+    ToHttp(await h.HandleAsync(cmd, ct), t => Results.Ok(t)));
+
 api.MapPut("/users/password", async (
     [FromBody] SetPasswordCommand cmd, ClaimsPrincipal user, SetPasswordHandler h, CancellationToken ct) =>
     ToHttp(await h.HandleAsync(cmd, Caller(user), ct), _ => Results.Ok(new { saved = true }))).RequireAuthorization("Admin");
@@ -200,6 +212,9 @@ api.MapPost("/businesses", async (
     return ToHttp(await h.HandleAsync(cmd, caller, ct), id => Results.Created($"/api/businesses/{id}", new { id }));
 }).RequireAuthorization("Staff");
 
+api.MapDelete("/businesses/{id:guid}", async (Guid id, ClaimsPrincipal user, RemoveBusinessHandler h, CancellationToken ct) =>
+    ToHttp(await h.HandleAsync(id, Caller(user), ct), _ => Results.NoContent())).RequireAuthorization("Admin");
+
 api.MapPost("/businesses/{id:guid}/payments", async (
     Guid id, ClaimsPrincipal user, RecordPaymentHandler h, CancellationToken ct) =>
 {
@@ -208,6 +223,21 @@ api.MapPost("/businesses/{id:guid}/payments", async (
         Enum.Parse<UserRole>(user.FindFirstValue("role")!));
     return ToHttp(await h.HandleAsync(id, caller, ct), p => Results.Ok(p));
 }).RequireAuthorization("Staff");
+
+api.MapPost("/businesses/{id:guid}/payment-reminder", async (
+    Guid id, ClaimsPrincipal user, SendPaymentWaitingReminderHandler h, CancellationToken ct) =>
+    ToHttp(await h.HandleAsync(id, Caller(user), ct), r => Results.Ok(r))).RequireAuthorization("Staff");
+
+// Staff contact a business: an email to its owner, and a note of each phone call.
+api.MapPost("/businesses/{id:guid}/notification", async (
+    Guid id, [FromBody] NoticeRequest body, ClaimsPrincipal user, SendNotificationHandler h, CancellationToken ct) =>
+    ToHttp(await h.HandleAsync(id, body.Subject, body.Message, Caller(user), ct), r => Results.Ok(r))).RequireAuthorization("Staff");
+api.MapGet("/businesses/{id:guid}/calls", async (
+    Guid id, ClaimsPrincipal user, ListCallsHandler h, CancellationToken ct) =>
+    ToHttp(await h.HandleAsync(id, Caller(user), ct), r => Results.Ok(r))).RequireAuthorization("Staff");
+api.MapPost("/businesses/{id:guid}/calls", async (
+    Guid id, [FromBody] CallRequest body, ClaimsPrincipal user, AddCallHandler h, CancellationToken ct) =>
+    ToHttp(await h.HandleAsync(id, body.Phone, body.Remark, Caller(user), ct), r => Results.Ok(r))).RequireAuthorization("Staff");
 
 api.MapGet("/templates", (string? category, ListTemplatesHandler h) => Results.Ok(h.Handle(category)));
 
@@ -309,9 +339,6 @@ api.MapPut("/businesses/{id:guid}/listing", async (
     Guid id, [FromBody] UpdateListingCommand cmd, ClaimsPrincipal user, UpdateListingHandler h, CancellationToken ct) =>
     ToHttp(await h.HandleAsync(id, cmd, Caller(user), ct), r => Results.Ok(r))).RequireAuthorization();
 
-api.MapPost("/admin/refresh-sites", async (ClaimsPrincipal user, RefreshTemplateSitesHandler h, CancellationToken ct) =>
-    ToHttp(await h.HandleAsync(Caller(user), ct), r => Results.Ok(r))).RequireAuthorization("Admin");
-
 api.MapGet("/staff", async (ClaimsPrincipal user, ListStaffHandler h, CancellationToken ct) =>
     ToHttp(await h.HandleAsync(Caller(user), ct), r => Results.Ok(r))).RequireAuthorization("Admin");
 
@@ -321,7 +348,10 @@ api.MapPost("/staff", async ([FromBody] AddStaffCommand cmd, ClaimsPrincipal use
 api.MapPut("/staff/{id:guid}", async (Guid id, [FromBody] UpdateStaffCommand cmd, ClaimsPrincipal user, UpdateStaffHandler h, CancellationToken ct) =>
     ToHttp(await h.HandleAsync(id, cmd, Caller(user), ct), r => Results.Ok(r))).RequireAuthorization("Admin");
 
-api.MapGet("/businesses/{id:guid}/team", async (Guid id, ClaimsPrincipal user, GetTeamHandler h, CancellationToken ct) =>
+api.MapDelete("/staff/{id:guid}", async (Guid id, ClaimsPrincipal user, RemoveStaffHandler h, CancellationToken ct) =>
+    ToHttp(await h.HandleAsync(id, Caller(user), ct), r => Results.Ok(r))).RequireAuthorization("Admin");
+
+api.MapGet("/businesses/{id:guid}/team",async (Guid id, ClaimsPrincipal user, GetTeamHandler h, CancellationToken ct) =>
     ToHttp(await h.HandleAsync(id, Caller(user), ct), r => Results.Ok(r))).RequireAuthorization();
 
 api.MapPost("/businesses/{id:guid}/team", async (
@@ -552,3 +582,6 @@ public sealed record PlaceOrderBody(string? Name, string? Phone, string? Address
 public sealed record ApplyTemplateRequest(string TemplateId, SiteContent Content);
 
 public partial class Program;
+
+public sealed record NoticeRequest(string? Subject, string? Message);
+public sealed record CallRequest(string? Phone, string? Remark);

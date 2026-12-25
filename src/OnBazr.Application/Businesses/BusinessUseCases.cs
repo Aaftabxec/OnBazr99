@@ -9,7 +9,7 @@ namespace OnBazr.Application.Businesses;
 
 public sealed record ManagedBusiness(
     Guid Id, string Name, string Subdomain, string Status, DateTimeOffset? PaidUntil, string SiteSource, string? TemplateId,
-    string HostingMode, string CategorySlug);
+    string HostingMode, string CategorySlug, DateTimeOffset? PaidOn = null);   // PaidOn: when the latest payment was made
 
 public sealed class ListMyBusinessesHandler(IBusinessRepository businesses)
 {

@@ -1,4 +1,4 @@
-using OnBazr.Application.Sites;
+﻿using OnBazr.Application.Sites;
 
 namespace OnBazr.Infrastructure.Services;
 
@@ -75,6 +75,13 @@ public sealed class LocalSiteStorage(Microsoft.Extensions.Options.IOptions<SiteS
     public Task DeleteAsync(string subdomain, string name, CancellationToken ct)
     {
         File.Delete(ImagePath(subdomain, name));
+        return Task.CompletedTask;
+    }
+
+    public Task DeleteAllAsync(string subdomain, CancellationToken ct)
+    {
+        foreach (var dir in new[] { SiteDir(subdomain), Path.Combine(Root, "_images", Path.GetFileName(SiteDir(subdomain))) })
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
         return Task.CompletedTask;
     }
 

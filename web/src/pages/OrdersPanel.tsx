@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type ShopOrder } from '../api'
+import ConfirmDialog, { type Ask } from '../ConfirmDialog'
 
 const NEXT: Record<ShopOrder['status'], { to: string; label: string }[]> = {
   New: [{ to: 'Confirmed', label: 'Confirm order' }, { to: 'Cancelled', label: 'Cancel' }],
   Confirmed: [{ to: 'Completed', label: 'Mark completed' }, { to: 'Cancelled', label: 'Cancel' }],
   Completed: [], Cancelled: [],
 }
-const rupees = (paise: number) => '₹' + (paise / 100).toLocaleString('en-IN')
+const rupees = (paise: number) => 'Rs ' + (paise / 100).toLocaleString('en-IN')
 
 /** Orders that visitors placed from the shop's website, newest first. */
 export default function OrdersPanel({ token, businessId, onCount }: { token: string; businessId: string; onCount?: (newOrders: number) => void }) {
   const [orders, setOrders] = useState<ShopOrder[] | null>(null)
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState('')
+  const [ask, setAsk] = useState<Ask | null>(null)   // the question window, when one is open
 
   const load = useCallback(() => {
     api.shopOrders(token, businessId).then(list => { setOrders(list); onCount?.(list.filter(o => o.status === 'New').length) })
@@ -20,15 +22,25 @@ export default function OrdersPanel({ token, businessId, onCount }: { token: str
   }, [token, businessId, onCount])
   useEffect(load, [load])
 
-  async function move(o: ShopOrder, to: string) {
-    if (to === 'Cancelled' && !window.confirm(`Cancel order ${o.reference} from ${o.customerName}?`)) return
+  async function doMove(o: ShopOrder, to: string) {
     setError(''); setBusyId(o.id)
     try { await api.setOrderStatus(token, businessId, o.id, to); load() }
     catch (e) { setError((e as Error).message) } finally { setBusyId('') }
   }
 
+  function move(o: ShopOrder, to: string) {
+    if (to !== 'Cancelled') { void doMove(o, to); return }
+    setAsk({
+      title: 'Cancel this order?',
+      message: `Order ${o.reference} from ${o.customerName} will be marked as cancelled. This cannot be undone.`,
+      confirmLabel: 'Cancel order', danger: true,
+      onConfirm: () => { void doMove(o, to) },
+    })
+  }
+
   return (
     <div className="orders">
+      {ask && <ConfirmDialog ask={ask} onCancel={() => setAsk(null)} />}
       <p className="muted">
         Orders your visitors place from your website show up here. Call the customer to confirm, then take payment at the shop or on delivery.
         OnBazr does not collect money for these orders.

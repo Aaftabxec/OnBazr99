@@ -3,7 +3,6 @@ import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate, useSearch
 import { AuthProvider, useAuth } from './auth'
 import { api, type Category } from './api'
 import { Icon } from './pages/Art'
-import SearchBox from './pages/SearchBox'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
@@ -12,11 +11,16 @@ import RequestForm from './pages/RequestForm'
 import Staff from './pages/Staff'
 import ManageSite from './pages/ManageSite'
 import { Privacy, Terms } from './pages/Legal'
+import WorkspaceLayout from './Workspace'
 
+// The strip follows the wireframe's order; the original launch categories follow after it.
 const CAT_ORDER: [string, string][] = [
-  ['fashion', 'Fashion and clothing'], ['food', 'Food and restaurants'], ['islamic-gifts', 'Islamic and gifts'],
-  ['perfume', 'Perfume and fragrance'], ['services', 'Services'],
+  ['fashion', 'Fashion and clothing'], ['mobiles', 'Mobiles'], ['electronics', 'Electronics'], ['beauty', 'Beauty'],
+  ['home', 'Home'], ['appliances', 'Appliances'], ['toys', 'Toys, baby and kids'], ['food', 'Food and restaurants'],
+  ['auto', 'Auto accessories'], ['sports', 'Sports and fitness'], ['furniture', 'Furniture'], ['music', 'Music'],
+  ['two-wheelers', '2 Wheelers'], ['islamic-gifts', 'Religious and gifts'], ['perfume', 'Perfume and fragrance'], ['services', 'Services'],
 ]
+const SHORT_NAME: Record<string, string> = { fashion: 'Fashion' }   // the strip shows this; the full name stays on hover
 const CAT_COLOURS: Record<string, string> = {
   '': '#0b6b5c', perfume: '#b0306e', 'islamic-gifts': '#0f7a5a', fashion: '#5b47c2', food: '#d0561b', services: '#1f6fb2',
 }
@@ -160,6 +164,13 @@ function Header() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  const strip = useRef<HTMLElement>(null)
+  useEffect(() => {   // keep the chosen category in view when the strip is wider than the screen
+    const bar = strip.current
+    const on = bar?.querySelector<HTMLElement>('[aria-current=page]')
+    if (bar && on) bar.scrollTo({ left: on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' })
+  }, [pathname, params, cats])
+
   const ordered = CAT_ORDER.map(([slug, name]) => cats.find(c => c.slug === slug) ?? { id: slug, slug, name })
     .concat(cats.filter(c => !CAT_ORDER.some(([s]) => s === c.slug)))
   const q = params.get('q') ?? ''
@@ -179,11 +190,11 @@ function Header() {
     <header className="top">
       <div className="top-row">
         <Link to="/" className="brand"><img src="/favicon.svg" alt="" />OnBazr</Link>
-        <SearchBox value={q} categories={ordered}
-          // Only the home page filters as you type; elsewhere you stay put until you pick a suggestion or press Enter.
-          onType={text => { if (pathname === '/') navigate(href({ q: text }), { replace: true }) }}
-          onSearch={text => navigate(href({ q: text, category: '' }), { replace: pathname === '/' })}
-          onCategory={slug => navigate(href({ q: '', category: slug }))} />
+        <div className="search top-search">
+          <input placeholder="Search perfumes, attar, tailors, biryani..." value={q} aria-label="Search businesses"
+            onChange={e => navigate(href({ q: e.target.value }), { replace: pathname === '/' })} />
+          <Icon name="search" />
+        </div>
         <nav className="top-actions">
           {session ? (<><Link to="/admin" className="pill">Dashboard</Link><button className="pill" onClick={signOut}>Sign out</button></>)
                    : <Link to="/login" className="pill"><Icon name="user" size={18} />Login / Sign in</Link>}
@@ -193,11 +204,11 @@ function Header() {
           }} />
         </nav>
       </div>
-      <nav className="catnav" aria-label="Category">
+      <nav className="catnav" aria-label="Category" ref={strip}>
         {[{ slug: '', name: 'All' }, ...ordered].map(c => (
-          <Link key={c.slug} to={href({ category: c.slug })} style={{ '--c': CAT_COLOURS[c.slug] ?? CAT_COLOURS[''] } as CSSProperties}
+          <Link key={c.slug} to={href({ category: c.slug })} title={c.name} style={{ '--c': CAT_COLOURS[c.slug] ?? CAT_COLOURS[''] } as CSSProperties}
             aria-current={pathname === '/' && category === c.slug ? 'page' : undefined}>
-            <span><Icon name={c.slug || 'all'} size={28} /></span>{c.name}
+            <span><Icon name={c.slug || 'all'} size={28} /></span><b>{SHORT_NAME[c.slug] ?? c.name}</b>
           </Link>
         ))}
       </nav>
@@ -205,27 +216,38 @@ function Header() {
   )
 }
 
+function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/" element={<Home />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/admin" element={<Dashboard />} />
+      <Route path="/admin/new" element={<AddBusiness />} />
+      <Route path="/admin/request" element={<RequestForm />} />
+      <Route path="/admin/staff" element={<Staff />} />
+      <Route path="/manage/:id" element={<ManageSite />} />
+      <Route path="/privacy" element={<Privacy />} />
+      <Route path="/terms" element={<Terms />} />
+      <Route path="*" element={<p>Page not found.</p>} />
+    </Routes>
+  )
+}
+
 function Shell() {
   const { pathname } = useLocation()
+  const { session } = useAuth()
   const bare = pathname === '/login'   // sign in and sign up show only their own form
+  // Three layouts: shoppers (header, categories, footer), OnBazr admin and managers, and business owners.
+  // The last two share one signed-in layout (WorkspaceLayout) that looks different for each role.
+  const workspace = !!session && (pathname.startsWith('/admin') || pathname.startsWith('/manage'))
   const [footCats, setFootCats] = useState<Category[]>([])
   useEffect(() => { api.categories().then(setFootCats).catch(() => {}) }, [])
+  if (workspace) return <WorkspaceLayout><AppRoutes /></WorkspaceLayout>
   return (
     <>
         {!bare && <Header />}
         <main>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/admin" element={<Dashboard />} />
-            <Route path="/admin/new" element={<AddBusiness />} />
-            <Route path="/admin/request" element={<RequestForm />} />
-            <Route path="/admin/staff" element={<Staff />} />
-            <Route path="/manage/:id" element={<ManageSite />} />
-            <Route path="/privacy" element={<Privacy />} />
-            <Route path="/terms" element={<Terms />} />
-            <Route path="*" element={<p>Page not found.</p>} />
-          </Routes>
+          <AppRoutes />
         </main>
         {!bare && <footer className="foot">
           <div className="foot-grid">

@@ -6,8 +6,6 @@ import ListingForm from './ListingForm'
 import TeamForm from './TeamForm'
 import OrdersPanel from './OrdersPanel'
 import PaymentsPanel from './PaymentsPanel'
-import PayButton from './PayButton'
-import PlanStatus from './PlanStatus'
 import ProductsEditor from './ProductsEditor'
 import TemplatePicker from './TemplatePicker'
 
@@ -21,7 +19,9 @@ export default function ManageSite() {
   const [showAll, setShowAll] = useState(false)
   const [templateId, setTemplateId] = useState('')
   const [content, setContent] = useState<SiteContent>(blank)
-  const [tab, setTab] = useState<'listing' | 'team' | 'template' | 'products' | 'orders' | 'payments' | 'upload'>('listing')
+  // The dashboard links straight to a tab with ?tab=orders.
+  const [tab, setTab] = useState<'listing' | 'team' | 'template' | 'products' | 'orders' | 'payments' | 'upload'>(
+    () => new URLSearchParams(window.location.search).get('tab') === 'orders' ? 'orders' : 'listing')
   const [newOrders, setNewOrders] = useState(0)
   const [file, setFile] = useState<File | null>(null)
   const [msg, setMsg] = useState('')
@@ -44,8 +44,11 @@ export default function ManageSite() {
     }).catch(e => setError(e.message))
   }, [token, id])
 
-  const visible = useMemo(
-    () => templates.filter(t => showAll || !biz || t.categorySlug === biz.categorySlug), [templates, showAll, biz])
+  // A category with no templates of its own (the newer ones) shows every template.
+  const visible = useMemo(() => {
+    const own = templates.filter(t => !biz || t.categorySlug === biz.categorySlug)
+    return showAll || own.length === 0 ? templates : own
+  }, [templates, showAll, biz])
 
   const hosted = !biz || biz.hostingMode === 'Hosted'
   if (!session) return <Navigate to="/login" replace />
@@ -67,10 +70,10 @@ export default function ManageSite() {
     setError(''); setMsg(''); setBusy(true)
     try {
       // Products named but left blank cannot be saved; drop them rather than refuse everything.
-      const clean = { ...content, products: products.filter(p => p.name.trim()).map(p => ({ ...p, price: p.price?.replace(/\bRs\.?\s*(?=\d)/gi, '₹') })) }
+      const clean = { ...content, products: products.filter(p => p.name.trim()) }
       await api.applyTemplate(token, id, chosen, clean)
       setContent(clean); setTemplateId(chosen)
-      setMsg(biz && biz.status !== 'Active' ? 'Saved. Pay the yearly fee below to make your site public.' : 'Saved and published.')
+      setMsg('Saved. Open "View site" to see it.')
     } catch (err) { setError((err as Error).message) } finally { setBusy(false) }
   }
 
@@ -95,21 +98,12 @@ export default function ManageSite() {
     catch (err) { setError((err as Error).message) } finally { setBusy(false) }
   }
 
-  // Long forms put this next to their button; a message at the top of the page would be off screen.
-  const feedback = <>
-    {error && <p className="error" role="alert">{error}</p>}
-    {msg && <p className="ok" role="status">{msg}
-      {templateSite && biz && <> <a href={`/sites/${biz.subdomain}/`} target="_blank" rel="noopener noreferrer">View your site &rarr;</a></>}</p>}
-  </>
-
   return (
     <div className="panel">
-      <p><Link to="/admin">&larr; Back</Link></p>
+      <p><Link to={session.role === 'Owner' ? '/admin?view=manage' : '/admin'}>&larr; Back</Link></p>
       <h2>Manage website{biz ? `: ${biz.name}` : ''}</h2>
       {biz && hosted && <p><a className="btn secondary" href={`/sites/${biz.subdomain}/`} target="_blank" rel="noopener noreferrer">View site</a>
         {biz.status !== 'Active' && <span className="muted"> The site goes public once the annual payment is recorded.</span>}</p>}
-
-      {biz?.paidUntil && <PlanStatus paidUntil={biz.paidUntil} />}
 
       <div className="tabs" role="tablist">
         <button role="tab" aria-selected={tab === 'listing'} className={tab === 'listing' ? 'on' : ''} onClick={() => setTab('listing')}>Listing and keywords</button>
@@ -124,10 +118,8 @@ export default function ManageSite() {
         </>}
       </div>
 
-      {tab !== 'template' && tab !== 'products' && <>
-        {error && <p className="error" role="alert">{error}</p>}
-        {msg && <p className="ok" role="status">{msg}</p>}
-      </>}
+      {error && <p className="error" role="alert">{error}</p>}
+      {msg && <p className="ok" role="status">{msg}</p>}
 
       {tab === 'listing' ? (
         <ListingForm token={token} id={id} />
@@ -161,14 +153,7 @@ export default function ManageSite() {
           <h3>3. Products</h3>
           {ordersSwitch}
           <ProductsEditor token={token} businessId={id} categorySlug={biz?.categorySlug ?? ''} products={products} onChange={setProducts} />
-          <button className="btn" disabled={busy}>{busy ? 'Publishing…' : 'Save and publish'}</button>
-          {feedback}
-          {biz && <PayButton token={token} businessId={id} name={biz.name} renew={biz.status === 'Active'} heading="4. Payment"
-            onError={setError}
-            onPaid={async () => {
-              setMsg('Payment received. Your website is live.')
-              setBiz((await api.myBusinesses(token)).find(x => x.id === id) ?? null)
-            }} />}
+          <button className="btn" disabled={busy}>Save and publish</button>
         </form>
       ) : tab === 'products' ? (
         <div>
@@ -176,10 +161,9 @@ export default function ManageSite() {
           {ordersSwitch}
           <ProductsEditor token={token} businessId={id} categorySlug={biz?.categorySlug ?? ''} products={products} onChange={setProducts} />
           <p>
-            <button type="button" className="btn" disabled={busy} onClick={saveProducts}>{busy ? 'Saving…' : 'Save products'}</button>
+            <button type="button" className="btn" disabled={busy} onClick={saveProducts}>Save products</button>
             {!templateId && <span className="muted"> A design is chosen for you. Change it any time under &ldquo;Build your website&rdquo;.</span>}
           </p>
-          {feedback}
         </div>
       ) : tab === 'payments' ? (
         <PaymentsPanel token={token} businessId={id} />

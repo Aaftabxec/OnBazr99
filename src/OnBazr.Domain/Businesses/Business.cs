@@ -167,13 +167,6 @@ public class Business : Entity
         if (stage > RenewalReminderStage) RenewalReminderStage = stage;
     }
 
-    /// <summary>Renewal opens this many days before the due date, so a shop can never be paid more than a year or so ahead.</summary>
-    public const int RenewalWindowDays = 30;
-
-    public DateTimeOffset? RenewalOpensAt => PaidUntil?.AddDays(-RenewalWindowDays);
-
-    public bool CanTakePayment(DateTimeOffset now) => RenewalOpensAt is not { } opens || now >= opens;
-
     public void Suspend() => Status = BusinessStatus.Suspended;
 
     public bool IsLive(DateTimeOffset now) => Status == BusinessStatus.Active && PaidUntil is { } p && p > now;
