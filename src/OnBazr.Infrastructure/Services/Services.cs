@@ -191,7 +191,7 @@ internal static class EmailLayout
             "<tr><td style=\"background:#0b6b5c;padding:18px 24px;color:#ffffff;font-size:20px;font-weight:700;\">OnBazr</td></tr>" +
             $"<tr><td style=\"padding:24px 24px 8px;\"><h1 style=\"margin:0 0 16px;font-size:18px;line-height:1.3;\">{Enc(subject)}</h1>{string.Concat(paragraphs)}</td></tr>" +
             "<tr><td style=\"padding:16px 24px 22px;border-top:1px solid #e3e5df;color:#586663;font-size:12px;line-height:1.5;\">" +
-            "OnBazr &middot; Local businesses of Belagavi.<br>This is an automatic message from OnBazr. If you did not expect it, you can ignore it.</td></tr>" +
+            "OnBazr &middot; India&rsquo;s Marketplace, Just Around You.<br>This is an automatic message from OnBazr. If you did not expect it, you can ignore it.</td></tr>" +
             "</table></td></tr></table></body></html>";
     }
 }

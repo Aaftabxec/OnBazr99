@@ -50,7 +50,7 @@ export default function Login() {
         <aside className="auth-side">
           <Link to="/" className="auth-logo"><img src="/favicon.svg" alt="" />OnBazr</Link>
           <div>
-            <h1>Local businesses in Belagavi, in one place.</h1>
+            <h1>India&rsquo;s Marketplace, Just Around You</h1>
             <ul>
               <li>Find shops near you</li>
               <li>Order from a shop&rsquo;s own website</li>

@@ -120,7 +120,7 @@ function LocationPicker({ area, onChange }: { area: string; onChange: (a: string
   return (
     <div className="loc" ref={box}>
       <button type="button" className="pill" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(o => !o)}>
-        <Icon name="pin" size={18} />{area || 'Belagavi'}
+        <Icon name="pin" size={18} />{area || 'India'}
       </button>
       {open && (
         <form className="loc-pop" role="dialog" aria-label="Choose your area" onSubmit={e => { e.preventDefault(); apply(text) }}>
@@ -141,7 +141,6 @@ function LocationPicker({ area, onChange }: { area: string; onChange: (a: string
           </ul>
           <div className="loc-actions">
             <button className="btn" disabled={!typed}>Set location</button>
-            {area && <button type="button" className="btn secondary" onClick={() => apply('')}>Show all of Belagavi</button>}
           </div>
         </form>
       )}
@@ -253,7 +252,7 @@ function Shell() {
           <div className="foot-grid">
             <div className="foot-info">
               <Link to="/" className="brand"><img src="/favicon.svg" alt="" />OnBazr</Link>
-              <p>OnBazr, local businesses in Belagavi</p>
+              <p>OnBazr, India&rsquo;s Marketplace, Just Around You</p>
               <div className="socials">
                 {['', ...footCats.map(c => c.slug)].slice(0, 5).map(s => (
                   <Link key={s} to={s ? `/?category=${s}` : '/'} aria-label={footCats.find(c => c.slug === s)?.name ?? 'All'}><Icon name={s || 'all'} size={18} /></Link>

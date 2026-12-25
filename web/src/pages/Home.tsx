@@ -103,7 +103,7 @@ export default function Home() {
 
       {rowsMode && <section className="hero" style={{ '--h': HERO_TINTS[slide] } as CSSProperties}>
         <div>
-          <h1>Find local businesses in <em>Belagavi</em></h1>
+          <h1>India&rsquo;s Marketplace, <em>Just Around You</em></h1>
           <p className="hero-sub">Show your shop and its website to everyone around you.</p>
           <Link className="btn hero-btn" to="/admin/request">Get your business listed here &rarr;</Link>
         </div>
@@ -135,7 +135,7 @@ export default function Home() {
           : 'No businesses match your search yet.'}
         {!area && category && <Link to="/admin/request">List my business</Link>}
         {area && <Link to={`/?${new URLSearchParams({ ...(q && { q }), ...(category && { category }), area: '' }).toString().replace(/&?area=$/, '')}`}
-          onClick={() => { try { localStorage.removeItem('onbazr.area') } catch { /* private mode */ } }}>Show all of Belagavi</Link>}
+          onClick={() => { try { localStorage.removeItem('onbazr.area') } catch { /* private mode */ } }}>Show all of India</Link>}
       </p>}
 
       <aside className="owner">

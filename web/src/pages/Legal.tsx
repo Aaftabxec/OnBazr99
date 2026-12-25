@@ -7,7 +7,7 @@ export function Privacy() {
     <div className="panel legal">
       <h2>Privacy policy</h2>
       <p className="muted">Last updated {UPDATED}</p>
-      <p>OnBazr is a directory of local businesses in Belagavi, and a place where shops can have their own website. This page explains what information we keep, why, and who sees it.</p>
+      <p>OnBazr is a directory of local businesses across India, and a place where shops can have their own website. This page explains what information we keep, why, and who sees it.</p>
 
       <h3>What we collect</h3>
       <ul>

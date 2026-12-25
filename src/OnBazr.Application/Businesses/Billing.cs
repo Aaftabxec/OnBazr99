@@ -77,7 +77,7 @@ public static class InvoiceRenderer
         if (!string.IsNullOrWhiteSpace(seller.Address)) sb.Append("<br>").Append(E(seller.Address));
         if (tax) sb.Append("<br>GSTIN ").Append(E(seller.Gstin));
         sb.Append("</div></div>")
-          .Append("<p><strong>Billed to</strong><br>").Append(E(b.Name)).Append("<br>").Append(E(b.Area)).Append(", Belagavi</p>")
+          .Append("<p><strong>Billed to</strong><br>").Append(E(b.Name)).Append("<br>").Append(E(b.Area)).Append("</p>")
           .Append("<table><thead><tr><th>Description</th><th class=\"n\">Amount</th></tr></thead><tbody>")
           .Append("<tr><td>OnBazr website and listing, one year from ").Append(from.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture))
           .Append(" (").Append(E(b.Subdomain)).Append(")</td><td class=\"n\">").Append(Rs(p.BasePaise)).Append("</td></tr>")
